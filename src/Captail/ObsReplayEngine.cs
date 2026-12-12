@@ -51,21 +51,6 @@ public sealed class ObsReplayEngine : IDisposable
     private const long MonitorCaptureMethodDxgi = 1;
     private const long MonitorCaptureMethodWgc = 2;
     private static readonly string[] CapabilityCodecNames = ["h264", "hevc", "av1"];
-    private static readonly HashSet<string> AutomaticCaptureRejectedProcesses = new(
-        [
-            "applicationframehost", "aseprite", "blender", "brave", "captail", "chrome", "code", "devenv", "discord",
-            "discordcanary", "discordptb", "dwm", "eadesktop", "epicgameslauncher",
-            "explorer", "firefox", "galaxyclient", "lockapp", "livelywpf",
-            "mediaplayer", "mpv", "ms-teams", "msedge", "nvcontainer", "obs32",
-            "obs64", "opera", "opera_gx", "screenclippinghost", "searchapp",
-            "searchhost", "shellexperiencehost", "signal", "slack", "snippingtool",
-            "sharex", "greenshot", "flameshot", "paintdotnet", "photoshop", "premiere", "obsidian",
-            "spotify", "startmenuexperiencehost",
-            "steam", "steamwebhelper", "systemsettings", "telegram", "textinputhost",
-            "ubisoftconnect", "vivaldi", "vlc", "wallpaper32", "wallpaper64",
-            "wallpaper_engine", "webviewhost", "whatsapp", "wmplayer", "zoom",
-        ],
-        StringComparer.OrdinalIgnoreCase);
     private static readonly string[] AutomaticGamePathMarkers =
     [
         @"\steamapps\common\",
@@ -102,11 +87,6 @@ public sealed class ObsReplayEngine : IDisposable
     private readonly Dictionary<nint, nint> _processAudioSceneItems = [];
     private ProcessAudioReconciler? _processAudioReconciler;
     private int _processAudioSourceNumber;
-    private nint _separateSystemSource;
-    private ProcessIdentity? _separateSystemIdentity;
-    private readonly SeparateAudioRouting _separateAudioRouting = new();
-    private bool _separateMixerProtection;
-    private bool _separateMixerSystemSoundsLogged;
 
     private nint _videoSource;
     private nint _desktopVideoSource;
@@ -229,7 +209,7 @@ public sealed class ObsReplayEngine : IDisposable
             if (!IsRawGameHooked)
                 return false;
             string executable = ReadHookedGameExecutable();
-            return ShouldUseForegroundGameCapture(executable, _readForeground(), true);
+            return ShouldUseForegroundGameCapture(executable, SelectedGameTarget(), true, _gameDetection.Classifier);
         }
     }
 
@@ -250,7 +230,7 @@ public sealed class ObsReplayEngine : IDisposable
     {
         string processName = Path.GetFileNameWithoutExtension(executable.Trim());
         return processName.Length > 0 &&
-               !AutomaticCaptureRejectedProcesses.Contains(processName);
+               !GameClassifier.IsUtility(executable);
     }
 
     internal static long RecommendedMonitorCaptureMethod(
@@ -292,41 +272,32 @@ public sealed class ObsReplayEngine : IDisposable
     }
 
     internal static bool ShouldWakeGameCapture(
-        CaptureInterop.ForegroundAppInfo foreground)
+        CaptureInterop.ForegroundAppInfo foreground, GameClassifier? classifier = null)
     {
-        if (!IsAutomaticCaptureCandidate(foreground.Executable))
-            return false;
-
-        bool knownGame = GameCatalog.ExactNameForExecutable(foreground.Executable) is not null;
-        // Unknown browser/desktop UI windows are not game evidence, even fullscreen.
-        if (!knownGame && IsDesktopApplicationWindow(foreground.WindowClass))
-            return false;
-
-        string normalizedPath = foreground.FullPath.Replace('/', '\\');
-        return knownGame || foreground.IsFullscreen ||
-               foreground.WindowClass is "UnityWndClass" or "UnrealWindow" or "SDL_app" or "GLFW30" ||
-               AutomaticGamePathMarkers.Any(marker =>
-                   normalizedPath.Contains(marker, StringComparison.OrdinalIgnoreCase));
+        return (classifier ?? GameDetectionService.Shared.Classifier).Classify(foreground.FullPath, foreground.Executable)
+            .Classification == GameClassification.Game;
     }
 
-    private static bool IsDesktopApplicationWindow(string windowClass) =>
-        windowClass.StartsWith("WindowsForms10.", StringComparison.OrdinalIgnoreCase) ||
-        windowClass.StartsWith("HwndWrapper[", StringComparison.OrdinalIgnoreCase) ||
-        windowClass.StartsWith("Chrome_WidgetWin_", StringComparison.OrdinalIgnoreCase) ||
-        windowClass.Equals("CabinetWClass", StringComparison.OrdinalIgnoreCase) ||
-        windowClass.Equals("ConsoleWindowClass", StringComparison.OrdinalIgnoreCase) ||
-        windowClass.Equals("CASCADIA_HOSTING_WINDOW_CLASS", StringComparison.OrdinalIgnoreCase) ||
-        windowClass.Equals("#32770", StringComparison.OrdinalIgnoreCase);
+    private CaptureInterop.ForegroundAppInfo? _selectedGameTarget;
+    private readonly GameDetectionService _gameDetection;
+
+    private CaptureInterop.ForegroundAppInfo SelectedGameTarget()
+    {
+        CaptureInterop.ForegroundAppInfo target = _gameDetection.SelectCaptureTarget(_readForeground(), _selectedGameTarget);
+        _selectedGameTarget = target.Window == 0 ? null : target;
+        return target;
+    }
 
     internal static bool ShouldUseForegroundGameCapture(
-        string hookedExecutable, CaptureInterop.ForegroundAppInfo foreground, bool hasVideo) =>
-        ShouldWakeGameCapture(foreground) &&
-        ShouldUseAutomaticGameCapture(hookedExecutable, foreground.Executable, hasVideo);
+        string hookedExecutable, CaptureInterop.ForegroundAppInfo foreground, bool hasVideo, GameClassifier? classifier = null) =>
+        ShouldWakeGameCapture(foreground, classifier) &&
+        hasVideo && Config.NormalizeExecutableName(hookedExecutable).Length > 0 &&
+        Config.NormalizeExecutableName(hookedExecutable).Equals(Config.NormalizeExecutableName(foreground.Executable), StringComparison.OrdinalIgnoreCase);
 
-    internal static string GameCaptureWindowSetting(CaptureInterop.ForegroundAppInfo foreground)
+    internal static string GameCaptureWindowSetting(CaptureInterop.ForegroundAppInfo foreground, GameClassifier? classifier = null)
     {
         if (foreground.Window == 0 || string.IsNullOrEmpty(foreground.WindowClass) ||
-            !ShouldWakeGameCapture(foreground))
+            !ShouldWakeGameCapture(foreground, classifier))
             return "";
         static string Encode(string value) => value.Replace("#", "#22").Replace(":", "#3A");
         return $"{Encode(foreground.Title)}:{Encode(foreground.WindowClass)}:{Encode(Path.GetFileName(foreground.Executable))}";
@@ -334,7 +305,7 @@ public sealed class ObsReplayEngine : IDisposable
 
     private void RefreshGameCaptureTarget(CaptureInterop.ForegroundAppInfo foreground)
     {
-        string window = GameCaptureWindowSetting(foreground);
+        string window = GameCaptureWindowSetting(foreground, _gameDetection.Classifier);
         nint handle = window.Length == 0 ? 0 : foreground.Window;
         string executable = handle == 0 ? "" : foreground.Executable;
         if (handle == _gameTargetWindow && string.Equals(executable, _gameTargetExecutable,
@@ -471,7 +442,7 @@ public sealed class ObsReplayEngine : IDisposable
         if (_gameVideoSource == 0)
             return monitorChanged;
 
-        CaptureInterop.ForegroundAppInfo foreground = _readForeground();
+        CaptureInterop.ForegroundAppInfo foreground = SelectedGameTarget();
         RefreshGameCaptureTarget(foreground);
         bool hooked = IsRawGameHooked;
         string executable = hooked ? ReadHookedGameExecutable() : "";
@@ -479,7 +450,7 @@ public sealed class ObsReplayEngine : IDisposable
 
         if (IsGameCapture && !_gameCaptureDetectorShowing)
         {
-            if (!ShouldWakeGameCapture(foreground))
+            if (!ShouldWakeGameCapture(foreground, _gameDetection.Classifier))
                 return false;
 
             SetGameCaptureDetectorShowing(true);
@@ -491,7 +462,7 @@ public sealed class ObsReplayEngine : IDisposable
         {
             bool validHook = hooked && ShouldUseForegroundGameCapture(executable, foreground,
                 ObsNative.obs_source_get_width(_gameVideoSource) > 0 &&
-                ObsNative.obs_source_get_height(_gameVideoSource) > 0);
+                ObsNative.obs_source_get_height(_gameVideoSource) > 0, _gameDetection.Classifier);
             string previousExecutable = _activeGameExecutable;
             bool outputWasActive = IsActive;
             bool pausedBefore = _gameOutputPaused;
@@ -519,7 +490,7 @@ public sealed class ObsReplayEngine : IDisposable
                             "Game Capture ignored non-game process: " +
                             Path.GetFileName(executable));
                     }
-                    if (!ShouldWakeGameCapture(foreground))
+                    if (!ShouldWakeGameCapture(foreground, _gameDetection.Classifier))
                         SetGameCaptureDetectorShowing(false);
                 }
                 else
@@ -532,7 +503,7 @@ public sealed class ObsReplayEngine : IDisposable
                 if (!hooked && !IsActive &&
                     DateTime.UtcNow - _gameCaptureDetectorActivatedUtc >=
                     TimeSpan.FromSeconds(GameCaptureDetectorStartupSeconds) &&
-                    !ShouldWakeGameCapture(foreground))
+                    !ShouldWakeGameCapture(foreground, _gameDetection.Classifier))
                 {
                     SetGameCaptureDetectorShowing(false);
                 }
@@ -557,7 +528,7 @@ public sealed class ObsReplayEngine : IDisposable
         bool hookCandidate = ShouldUseForegroundGameCapture(
             executable,
             foreground,
-            hasVideo);
+            hasVideo, _gameDetection.Classifier);
         if (hookCandidate)
         {
             _lastRejectedAutomaticExecutable = "";
@@ -596,7 +567,7 @@ public sealed class ObsReplayEngine : IDisposable
         if (_automaticGameActive)
             stateChanged |= SwitchAutomaticCapture(false, "");
 
-        bool fallbackCandidate = ShouldWakeGameCapture(foreground) && ShouldUseAutomaticDesktopFallback(
+        bool fallbackCandidate = ShouldWakeGameCapture(foreground, _gameDetection.Classifier) && ShouldUseAutomaticDesktopFallback(
             foreground.Executable,
             foreground.FullPath,
             foreground.IsFullscreen);
@@ -724,18 +695,20 @@ public sealed class ObsReplayEngine : IDisposable
         bool windowsGraphicsCaptureReady,
         Func<IReadOnlyList<CaptureInterop.MonitorInfo>> enumerateMonitors,
         Func<nint, DisplayColorState.HdrState?>? readMonitorHdr = null,
-        Func<CaptureInterop.ForegroundAppInfo>? readForeground = null)
+        Func<CaptureInterop.ForegroundAppInfo>? readForeground = null,
+        GameDetectionService? gameDetection = null)
     {
         _config = config;
         _enumerateMonitors = enumerateMonitors;
         _readMonitorHdr = readMonitorHdr ?? DisplayColorState.ReadHdrState;
         _readForeground = readForeground ?? CaptureInterop.ForegroundApplication;
+        _gameDetection = gameDetection ?? GameDetectionService.Shared;
         _windowsGraphicsCaptureReady = windowsGraphicsCaptureReady;
         IsGameCapture = string.Equals(
             config.CaptureSource,
             "game",
             StringComparison.OrdinalIgnoreCase);
-        IsAutomaticCapture = !IsGameCapture;
+        IsAutomaticCapture = !IsGameCapture && config.AutoGameCaptureEnabled;
         IsContinuousRecording = string.Equals(
             config.CaptureMode,
             "recording",
@@ -845,8 +818,7 @@ public sealed class ObsReplayEngine : IDisposable
         }
 
         Task<string> completion;
-        ulong initialMuxBytes;
-        Task? snapshotReady = null;
+        Func<double>? getDiskSnapshotEnd = null;
         lock (_saveGate)
         {
             if (!IsActive)
@@ -856,16 +828,15 @@ public sealed class ObsReplayEngine : IDisposable
                 throw new InvalidOperationException(
                     Localization.Text("L.Engine.SavePending"));
 
-            initialMuxBytes = BufferedBytes;
             _saveOperationId = Log.OperationId ?? Guid.NewGuid().ToString("N")[..12];
             Log.Event(DiagnosticLevel.Info, "Replay", "replay.native-request", new
             {
                 storage = _diskReplayBuffer is null ? "ram" : "disk",
-                initialMuxBytes, state = CachedDiagnosticState,
+                initialMuxBytes = BufferedBytes, state = CachedDiagnosticState,
             }, _saveOperationId);
             if (_diskReplayBuffer is not null)
             {
-                (completion, snapshotReady) = _diskReplayBuffer.BeginSave(() =>
+                (completion, getDiskSnapshotEnd) = _diskReplayBuffer.BeginSave(() =>
                 {
                     nint procedures = ObsNative.obs_output_get_proc_handler(_output);
                     bool accepted = ReadBoolProcedure(procedures, "split_file", "split_file_enabled");
@@ -912,8 +883,7 @@ public sealed class ObsReplayEngine : IDisposable
         return new ReplaySaveOperation(
             ObserveReplaySaveAsync(_diskReplayBuffer is null
                 ? WaitForSaveCompletionAsync(completion, cancellationToken) : completion, _saveOperationId),
-            initialMuxBytes,
-            replayGameExecutable) { SnapshotReady = snapshotReady };
+            replayGameExecutable) { GetDiskSnapshotEnd = getDiskSnapshotEnd };
     }
 
     private async Task<string> ObserveReplaySaveAsync(Task<string> completion, string operationId)
@@ -946,13 +916,11 @@ public sealed class ObsReplayEngine : IDisposable
         CancellationToken cancellationToken = default) =>
         BeginSaveReplay(cancellationToken).Completion;
 
-    public bool HasSaveSnapshotStarted(ReplaySaveOperation operation) =>
-        operation.SnapshotReady is not null
-            ? operation.SnapshotReady.IsCompletedSuccessfully
-            : BufferedBytes != operation.InitialMuxBytes;
-
-    public void ResetReplayWindow()
+    public void ResetReplayWindow(ReplaySaveOperation operation)
     {
+        if (!operation.Completion.IsCompletedSuccessfully)
+            throw new InvalidOperationException("The replay save has not completed successfully.");
+
         if (IsContinuousRecording)
             throw new InvalidOperationException(
                 Localization.Text("L.Engine.ReplayUnavailableWhileRecording"));
@@ -962,9 +930,11 @@ public sealed class ObsReplayEngine : IDisposable
 
         if (_diskReplayBuffer is not null)
         {
-            _diskReplayBuffer.AdvanceWindow();
+            double snapshotEnd = operation.GetDiskSnapshotEnd?.Invoke()
+                ?? throw new InvalidOperationException("The saved replay has no disk snapshot.");
+            _diskReplayBuffer.AdvanceWindow(snapshotEnd);
             _replayWindowStartedUtc = DateTime.UtcNow;
-            Log.Write("Disk replay window advanced after snapshot.");
+            Log.Write("Disk replay window advanced after save.");
             return;
         }
 
@@ -1311,7 +1281,7 @@ public sealed class ObsReplayEngine : IDisposable
 
         _captureMonitor = _preferredMonitor = monitor;
 
-        if (IsAutomaticCapture)
+        if (!IsGameCapture)
         {
             _desktopVideoSource = CreateMonitorSource(monitor);
             _desktopVideoOutputSource = CreateStretchedOutput(
@@ -1319,26 +1289,25 @@ public sealed class ObsReplayEngine : IDisposable
                 "Captail Desktop Canvas",
                 out _desktopVideoScene,
                 out _desktopVideoSceneItem);
-            _gameVideoSource = CreateGameSource(desktopFallback: true);
-            _gameVideoOutputSource = CreateStretchedGameOutput(
-                _gameVideoSource);
             _videoSource = _desktopVideoOutputSource;
-
-            // Game Capture stops looking for a target when it is not visible.
-            // Keep only its lightweight hook detector visible while Desktop is
-            // rendered. Output still contains one video source at a time.
-            ObsNative.obs_source_inc_showing(_gameVideoSource);
-            _automaticGameSourceShowing = true;
         }
-        else
+
+        if (IsGameCapture || IsAutomaticCapture)
         {
-            _gameVideoSource = CreateGameSource(desktopFallback: false);
+            _gameVideoSource = CreateGameSource(desktopFallback: IsAutomaticCapture);
             _gameVideoOutputSource = CreateStretchedGameOutput(
                 _gameVideoSource);
-            _videoSource = _gameVideoOutputSource;
-            // Detector stays dormant until a plausible foreground game appears.
-            // This prevents hooks into unrelated fullscreen applications and
-            // leaves GPU nearly idle while no game is running.
+            if (IsGameCapture)
+            {
+                // Leave the detector dormant until a plausible game appears.
+                _videoSource = _gameVideoOutputSource;
+            }
+            else
+            {
+                // Game Capture only looks for targets while it is showing.
+                ObsNative.obs_source_inc_showing(_gameVideoSource);
+                _automaticGameSourceShowing = true;
+            }
         }
 
         if (_videoSource == 0)
@@ -1352,9 +1321,6 @@ public sealed class ObsReplayEngine : IDisposable
         bool usesDetectedGameAudio = UsesDetectedGameAudio(
             _config,
             ProcessAudioAvailability);
-        if (UsesSeparateGameAudio(_config) &&
-            ProcessAudioAvailability != AdvancedProcessAudioAvailability.Available)
-            throw new AdvancedProcessAudioUnavailableException(ProcessAudioAvailability);
         if (IsAdvancedAudioRouting || usesDetectedGameAudio)
         {
             // Internal mixers must not be retained by the main canvas past shutdown.
@@ -1370,10 +1336,6 @@ public sealed class ObsReplayEngine : IDisposable
             ObsNative.obs_set_output_source(1, sceneSource);
             if (usesDetectedGameAudio)
                 Log.Write("Detected game audio routing enabled.");
-            if (UsesSeparateGameAudio(_config))
-            {
-                ReconcileSeparateSystemAudio(null);
-            }
         }
 
         if (!IsAdvancedAudioRouting &&
@@ -1382,9 +1344,9 @@ public sealed class ObsReplayEngine : IDisposable
         {
             nint system = CreateAudioSource(
                 "wasapi_output_capture",
-                IsGameCapture ? "Captail Game Audio" : "Captail System Audio",
+                "Captail System Audio",
                 _config.SystemAudioDeviceId,
-                _config.SeparateAudioTracks ? 1u : 1u,
+                1u,
                 NormalizeVolume(_config.SystemAudioVolume));
             _audioSources.Add(system);
             ObsNative.obs_set_output_source(1, system);
@@ -1395,7 +1357,7 @@ public sealed class ObsReplayEngine : IDisposable
             uint micMix = IsAdvancedAudioRouting
                 ? MixerBit(_config.AdvancedMicrophoneTrack)
                 : _config.SeparateAudioTracks && _config.CaptureSystemAudio
-                    ? MixerBit(3)
+                    ? MixerBit(2)
                     : 1u;
             nint microphone = CreateAudioSource(
                 "wasapi_input_capture",
@@ -1793,80 +1755,18 @@ public sealed class ObsReplayEngine : IDisposable
             ReadProcessAudioStatus);
         IReadOnlyList<ProcessAudioTarget> targets = BuildProcessAudioTargets(
             _config, _activeGameExecutable, ProcessAudioAvailability);
-        if (UsesSeparateGameAudio(_config))
-        {
-            // Use the same independent root for inclusion and exclusion. Multiple
-            // same-name instances must never duplicate audio between tracks.
-            ProcessIdentity? identity = snapshot.SelectIndependentRoots(
-                    targets.Select(target => target.Executable))
-                .OrderBy(node => node.Identity.CreationTime)
-                .ThenBy(node => node.Identity.ProcessId)
-                .Select(node => (ProcessIdentity?)node.Identity)
-                .FirstOrDefault();
-            IReadOnlyList<ProcessAudioTarget>? originalStreams = _separateAudioRouting.Build(
-                snapshot, identity, checked((uint)Environment.ProcessId));
-            if (originalStreams is not null)
-            {
-                if (_separateSystemSource != 0)
-                {
-                    DestroyProcessAudioSource(_separateSystemSource);
-                    _separateSystemSource = 0;
-                    _separateSystemIdentity = null;
-                }
-                targets = originalStreams;
-                if (!_separateMixerProtection)
-                {
-                    _separateMixerProtection = true;
-                    Log.Write("Separate audio mixer protection enabled: original application streams; Voicemeeter re-rendering excluded.");
-                }
-                if (!_separateMixerSystemSoundsLogged && snapshot.AudioEnvironment?.Sessions.Any(
-                        session => session.IsSystemSounds) == true)
-                {
-                    _separateMixerSystemSoundsLogged = true;
-                    Log.Write("Separate audio mixer protection: ownerless Windows System Sounds sessions cannot be discovered as application routes; their capture is not guaranteed.");
-                }
-            }
-            else
-            {
-                ReconcileSeparateSystemAudio(identity);
-                targets = identity is null ? [] : targets.Select(target => target with { Identity = identity }).ToArray();
-            }
-        }
-        ProcessAudioReconcileResult result = _processAudioReconciler.Reconcile(snapshot, targets);
-        if (_separateSystemSource != 0)
-        {
-            ProcessAudioSourceStatus status = ReadProcessAudioStatus(_separateSystemSource);
-            bool failed = status.State is ProcessAudioSourceState.ActivationFailed or ProcessAudioSourceState.CaptureFailed;
-            result = result with
-            {
-                DesiredSources = result.DesiredSources + 1,
-                ActiveSources = result.ActiveSources + 1,
-                RuntimeFailedSources = result.RuntimeFailedSources + (failed ? 1 : 0),
-                LastErrorCode = failed ? status.ErrorCode : result.LastErrorCode,
-            };
-        }
-        return result;
+        if (_config.AudioRoutingMode == "advanced" && _config.GameAudioRoutingEnabled)
+            targets = AddGameAudioTargets(_config, snapshot, targets, _gameDetection.Classifier);
+        return _processAudioReconciler.Reconcile(snapshot, targets);
     }
 
-    private void ReconcileSeparateSystemAudio(ProcessIdentity? gameIdentity)
+    internal static IReadOnlyList<ProcessAudioTarget> AddGameAudioTargets(Config config, ProcessSnapshot snapshot,
+        IReadOnlyList<ProcessAudioTarget> explicitTargets, GameClassifier classifier)
     {
-        using var current = System.Diagnostics.Process.GetCurrentProcess();
-        ProcessIdentity identity = gameIdentity ?? new ProcessIdentity(
-            checked((uint)current.Id), current.StartTime.ToFileTimeUtc());
-        if (_separateSystemSource != 0 && _separateSystemIdentity == identity &&
-            ReadProcessAudioStatus(_separateSystemSource).State is not
-                (ProcessAudioSourceState.TargetExited or ProcessAudioSourceState.Stopped))
-            return;
-        if (_separateSystemSource != 0)
-        {
-            DestroyProcessAudioSource(_separateSystemSource);
-            _separateSystemSource = 0;
-        }
-        _separateSystemIdentity = null;
-        _separateSystemSource = CreateProcessAudioSource(identity, 1, excludeTarget: true);
-        if (_separateSystemSource == 0)
-            throw new InvalidOperationException("Could not create separate system audio capture.");
-        _separateSystemIdentity = identity;
+        HashSet<string> explicitRoutes = config.ProcessAudioRoutes.Select(route => route.Executable).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return explicitTargets.Concat(snapshot.Nodes.Where(node => !explicitRoutes.Contains(node.Executable) &&
+            classifier.Classify(node.ExecutablePath, node.Executable).Classification == GameClassification.Game)
+            .Select(node => new ProcessAudioTarget(node.Executable, config.GameAudioTrack) { Identity = node.Identity })).ToArray();
     }
 
     private nint CreateProcessAudioSource(ProcessIdentity identity, int track) =>
@@ -2426,7 +2326,7 @@ public sealed class ObsReplayEngine : IDisposable
 
         _diskReplayBuffer?.EndWindow();
         ResetObsVideo(GameCaptureIdleFrameRate);
-        if (!ShouldWakeGameCapture(_readForeground()))
+        if (!ShouldWakeGameCapture(SelectedGameTarget(), _gameDetection.Classifier))
             SetGameCaptureDetectorShowing(false);
         Log.Write("Game Capture idle; Replay Buffer released.");
     }
@@ -2702,6 +2602,8 @@ public sealed class ObsReplayEngine : IDisposable
                 : config.ProcessAudioRoutes.Max(route => route.Track);
             if (config.CaptureMicrophone)
                 highest = Math.Max(highest, config.AdvancedMicrophoneTrack);
+            if (config.GameAudioRoutingEnabled)
+                highest = Math.Max(highest, config.GameAudioTrack);
             return highest;
         }
 
@@ -2709,14 +2611,10 @@ public sealed class ObsReplayEngine : IDisposable
                       (config.CaptureMicrophone ? 1 : 0);
         if (enabled == 0)
             return 1;
-        if (UsesSeparateGameAudio(config))
-            return config.CaptureMicrophone ? 3 : 2;
+        if (config.SeparateAudioTracks)
+            return enabled;
         return 1;
     }
-
-    internal static bool UsesSeparateGameAudio(Config config) =>
-        config.SeparateAudioTracks && config.CaptureSystemAudio &&
-        !string.Equals(config.AudioRoutingMode, "advanced", StringComparison.OrdinalIgnoreCase);
 
     internal static bool UsesDetectedGameAudio(
         Config config,
@@ -2724,10 +2622,10 @@ public sealed class ObsReplayEngine : IDisposable
     {
         ArgumentNullException.ThrowIfNull(config);
         return config.CaptureSystemAudio &&
-               (UsesSeparateGameAudio(config) || string.Equals(
+               !config.SeparateAudioTracks && string.Equals(
                    config.CaptureSource,
                    "game",
-                   StringComparison.OrdinalIgnoreCase)) &&
+                   StringComparison.OrdinalIgnoreCase) &&
                !string.Equals(
                    config.AudioRoutingMode,
                    "advanced",
@@ -2745,7 +2643,7 @@ public sealed class ObsReplayEngine : IDisposable
                     config.AudioRoutingMode,
                     "advanced",
                     StringComparison.OrdinalIgnoreCase) &&
-                config.ProcessAudioRoutes.Any(route => route.Enabled)) ||
+                (config.GameAudioRoutingEnabled || config.ProcessAudioRoutes.Any(route => route.Enabled))) ||
                UsesDetectedGameAudio(config, processAudioAvailability);
     }
 
@@ -2774,7 +2672,7 @@ public sealed class ObsReplayEngine : IDisposable
         string executable = Config.NormalizeExecutableName(activeGameExecutable);
         return executable.Length == 0
             ? []
-            : [new ProcessAudioTarget(executable, UsesSeparateGameAudio(config) ? 2 : 1)];
+            : [new ProcessAudioTarget(executable, 1)];
     }
 
     internal static string BuildAudioTrackName(Config config, int track)
@@ -2796,6 +2694,7 @@ public sealed class ObsReplayEngine : IDisposable
                 .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
             var sources = new List<string>(applications);
+            if (config.GameAudioRoutingEnabled && config.GameAudioTrack == track) sources.Add("Game");
             if (config.CaptureMicrophone &&
                 config.AdvancedMicrophoneTrack == track)
             {
@@ -2809,10 +2708,8 @@ public sealed class ObsReplayEngine : IDisposable
             return name.Length <= 96 ? name : name[..96];
         }
 
-        if (UsesSeparateGameAudio(config))
-        {
-            return track switch { 1 => "System", 2 => "Game", _ => "Microphone" };
-        }
+        if (config.SeparateAudioTracks && config.CaptureSystemAudio && config.CaptureMicrophone)
+            return track == 1 ? "System / Game" : "Microphone";
         if (config.CaptureSystemAudio && !config.CaptureMicrophone)
             return "System / Game";
         if (config.CaptureMicrophone && !config.CaptureSystemAudio)
@@ -2840,10 +2737,10 @@ public sealed class ObsReplayEngine : IDisposable
         AdvancedProcessAudioAvailability processAudioAvailability)
     {
         ArgumentNullException.ThrowIfNull(config);
-        return (!UsesSeparateGameAudio(config) && !string.Equals(
+        return !string.Equals(
                    config.AudioRoutingMode,
                    "advanced",
-                   StringComparison.OrdinalIgnoreCase)) ||
+                   StringComparison.OrdinalIgnoreCase) ||
                processAudioAvailability == AdvancedProcessAudioAvailability.Available;
     }
 
@@ -3065,10 +2962,6 @@ public sealed class ObsReplayEngine : IDisposable
 
         _processAudioReconciler?.Dispose();
         _processAudioReconciler = null;
-        if (_separateSystemSource != 0)
-            DestroyProcessAudioSource(_separateSystemSource);
-        _separateSystemSource = 0;
-        _separateSystemIdentity = null;
         _processAudioSceneItems.Clear();
 
         if (_desktopVideoScene != 0)
@@ -3139,8 +3032,7 @@ public sealed class ObsReplayEngine : IDisposable
 
 public sealed record ReplaySaveOperation(
     Task<string> Completion,
-    ulong InitialMuxBytes,
     string? GameExecutable)
 {
-    internal Task? SnapshotReady { get; init; }
+    internal Func<double>? GetDiskSnapshotEnd { get; init; }
 }

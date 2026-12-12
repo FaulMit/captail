@@ -59,6 +59,7 @@ public partial class App : Application
     private readonly HashSet<string> _warnedReplayOffGames =
         new(StringComparer.OrdinalIgnoreCase);
     private OverlayNotificationWindow? _overlayNotification;
+    private OverlayNotificationWindow? _gameCandidateNotification;
     private ReplayStatusIndicatorWindow? _recordingIndicator;
     private readonly UpdateService _updateService = new();
     private DispatcherTimer? _updateShutdownTimer;
@@ -83,6 +84,8 @@ public partial class App : Application
     private bool _qaUpdateAvailable;
     private Task? _qaRecoveryShutdownOverride;
     private string? _qaGpuRecoveryToken;
+    private bool _qaFailReplaySaveCompletion;
+    private const string QaReplaySaveFailure = "Injected replay save completion failure.";
 #endif
 
     private bool IsReplayRunning => _replayRunning;
@@ -359,7 +362,9 @@ public partial class App : Application
             }
             if (replaySegmentsTest)
             {
-                RunReplaySegmentsTest(e.Args.Contains("--qa-disk-replay-segments", StringComparer.OrdinalIgnoreCase));
+                RunReplaySegmentsTest(
+                    e.Args.Contains("--qa-disk-replay-segments", StringComparer.OrdinalIgnoreCase),
+                    e.Args.Contains("--qa-failed-save", StringComparer.OrdinalIgnoreCase));
                 return;
             }
             if (fileRetryTest)
@@ -494,7 +499,8 @@ public partial class App : Application
                         AllowCaptureForQa = !recordingIndicatorProtectedTest,
                     };
                     _recordingIndicator.SetPlacement(
-                        recordingIndicatorTestPosition ?? "top-right");
+                        recordingIndicatorTestPosition ?? "top-right",
+                        _config.RecordingIndicatorOnSecondMonitor);
                     _recordingIndicator.SetGameDetected(recordingIndicatorGameTest);
                     _recordingIndicator.SetState(ReplayIndicatorState.Active);
                 }
@@ -508,6 +514,7 @@ public partial class App : Application
                 return;
             }
 
+            GameDetectionService.Shared.Start();
             _displayHdrMonitor = new DisplayHdrMonitor();
             _displayHdrMonitor.Changed += OnDisplayHdrChanged;
             try { await _displayHdrMonitor.StartAsync().WaitAsync(TimeSpan.FromSeconds(2)); }
@@ -734,22 +741,26 @@ public partial class App : Application
                 "RenderTool.exe",
                 @"C:\Tools\RenderTool.exe",
                 isFullscreen: true);
-        bool fullscreenGameWakesDetector = ObsReplayEngine.ShouldWakeGameCapture(
+        var policyClassifier = new GameClassifier(Path.Combine(Path.GetTempPath(), "CaptailPolicyQa-" + Guid.NewGuid() + ".json"));
+        policyClassifier.ReplaceEvidence([new(
+            @"D:\SteamLibrary\steamapps\common\Counter-Strike Global Offensive\game\bin\win64\cs2.exe",
+            "Counter-Strike 2", "Steam", GameClassification.Game, "QA installation evidence")]);
+        bool unknownFullscreenDoesNotWakeDetector = !ObsReplayEngine.ShouldWakeGameCapture(
             new Interop.CaptureInterop.ForegroundAppInfo(
                 "ExampleGame.exe",
                 @"C:\Games\ExampleGame.exe",
-                true));
+                true), policyClassifier);
         bool windowedSteamGameWakesDetector = ObsReplayEngine.ShouldWakeGameCapture(
             new Interop.CaptureInterop.ForegroundAppInfo(
                 "cs2.exe",
                 @"D:\SteamLibrary\steamapps\common\Counter-Strike Global Offensive\game\bin\win64\cs2.exe",
-                false));
+                false), policyClassifier);
         bool fullscreenTelegramDoesNotWakeDetector =
             !ObsReplayEngine.ShouldWakeGameCapture(
                 new Interop.CaptureInterop.ForegroundAppInfo(
                     "Telegram.exe",
                     @"C:\Apps\Telegram.exe",
-                    true));
+                    true), policyClassifier);
         bool passed = falsePositives.Length == 0 &&
                       falseNegatives.Length == 0 &&
                       !ObsReplayEngine.IsAutomaticCaptureCandidate("") &&
@@ -758,7 +769,7 @@ public partial class App : Application
                       windowedSteamGameRejected &&
                       fullscreenTelegramRejected &&
                       unknownFullscreenAppRejected &&
-                      fullscreenGameWakesDetector &&
+                      unknownFullscreenDoesNotWakeDetector &&
                       windowedSteamGameWakesDetector &&
                       fullscreenTelegramDoesNotWakeDetector;
         Log.Write(
@@ -772,7 +783,7 @@ public partial class App : Application
             $"windowedSteamGameRejected={windowedSteamGameRejected}, " +
             $"fullscreenTelegramRejected={fullscreenTelegramRejected}, " +
             $"unknownFullscreenAppRejected={unknownFullscreenAppRejected}, " +
-            $"fullscreenGameWakesDetector={fullscreenGameWakesDetector}, " +
+            $"unknownFullscreenDoesNotWakeDetector={unknownFullscreenDoesNotWakeDetector}, " +
             $"windowedSteamGameWakesDetector={windowedSteamGameWakesDetector}, " +
             $"fullscreenTelegramDoesNotWakeDetector={fullscreenTelegramDoesNotWakeDetector}");
         Shutdown(passed ? 0 : 22);
@@ -1269,7 +1280,7 @@ public partial class App : Application
                 amd.Preferred("h264")?.Family == "amf" &&
                 intel.Preferred("av1")?.Family == "qsv" &&
                 intel.Preferred("h264")?.Family == "qsv" &&
-                invalidConfig.BufferSeconds == 1 &&
+                invalidConfig.BufferSeconds == Config.MinimumBufferSeconds &&
                 invalidConfig.FrameRate == 60 &&
                 invalidConfig.Codec == "h264" &&
                 invalidConfig.SystemAudioVolume == 100 &&
@@ -1290,7 +1301,6 @@ public partial class App : Application
                 $"oldNvidiaAv1={oldNvidia.Supports("av1")}, " +
                 $"amd={amd.Preferred("av1")?.Family}, " +
                 $"intel={intel.Preferred("av1")?.Family}, " +
-                $"normalizedBuffer={invalidConfig.BufferSeconds}, " +
                 $"legacyCapture={legacyWindowsCaptureMethod}, " +
                 $"win10Capture={windows10CaptureMethod}, " +
                 $"win11Capture={windows11CaptureMethod}, " +
@@ -1488,6 +1498,14 @@ public partial class App : Application
                 CaptureMicrophone = false,
                 OutputDirectory = root,
             };
+            Interop.CaptureInterop.ForegroundAppInfo qaForeground = Interop.CaptureInterop.ForegroundApplication();
+            if (args.Contains("--qa-game-capture=fixture", StringComparer.OrdinalIgnoreCase) &&
+                qaForeground.Executable.Equals("ObsCaptureFixture.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                GameDetectionService.Shared.Classifier.ReplaceEvidence([new(qaForeground.FullPath,
+                    "D3D11 QA fixture", "QA", GameClassification.Game, "Explicit capture test fixture")]);
+            }
+            else GameDetectionService.Shared.Classifier.ReplaceEvidence(new GameInstallationDiscovery().Scan());
             if (!TryStartPipeline(showError: false))
                 throw new InvalidOperationException("OBS Game Capture did not start.");
             ObsReplayEngine engine = _obs ?? throw new InvalidOperationException(
@@ -2129,9 +2147,7 @@ public partial class App : Application
             if (engine.RequiresProcessAudioMonitoring)
             {
                 _processAudioMonitor = new ProcessAudioMonitor(
-                    ObsReplayEngine.UsesSeparateGameAudio(_config)
-                        ? ProcessSnapshot.CaptureWithAudio
-                        : ProcessSnapshot.Capture,
+                    ProcessSnapshot.Capture,
                     snapshot => RunOnObsThreadAsync(
                         () => engine.ReconcileProcessAudio(snapshot)),
                     Log.Write,
@@ -2815,7 +2831,7 @@ public partial class App : Application
 
         Interop.CaptureInterop.ForegroundAppInfo foreground =
             Interop.CaptureInterop.ForegroundApplication();
-        if (!ObsReplayEngine.ShouldWakeGameCapture(foreground))
+        if (!GameDetectionService.Shared.IsNotificationCandidate(foreground))
         {
             _pendingReplayOffGame = "";
             _pendingReplayOffGameSamples = 0;
@@ -2845,29 +2861,22 @@ public partial class App : Application
         _warnedReplayOffGames.Add(gameKey);
         _pendingReplayOffGame = "";
         _pendingReplayOffGameSamples = 0;
-        string gameName = Path.GetFileNameWithoutExtension(foreground.Executable);
-        bool recordingMode = string.Equals(
-            config.CaptureMode,
-            "recording",
-            StringComparison.Ordinal);
-        ShowOverlayNotification(
-            "!",
-            Localization.Text(
-                recordingMode
-                    ? "L.Notify.RecordingOffGameTitle"
-                    : "L.Notify.ReplayOffGameTitle"),
-            Localization.Format(
-                recordingMode
-                    ? "L.Notify.RecordingOffGameDetail"
-                    : "L.Notify.ReplayOffGameDetail",
-                gameName),
-            OverlayTone.Warning,
-            5200);
+        string gameName = GameCatalog.ExactNameForExecutable(foreground.Executable) ?? Path.GetFileNameWithoutExtension(foreground.Executable);
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (GameDetectionService.Shared.Classifier.Classify(foreground.FullPath).Classification != GameClassification.Unknown) return;
+            _gameCandidateNotification ??= new OverlayNotificationWindow();
+            _gameCandidateNotification.ShowGameCandidate(gameName, isGame =>
+            {
+                if (GameDetectionService.Shared.Classifier.Classify(foreground.FullPath).Classification == GameClassification.Unknown)
+                    GameDetectionService.Shared.SetRule(foreground.FullPath, isGame ? GameClassification.Game : GameClassification.NonGame, gameName);
+            });
+        });
     }
 
     private void SynchronizeCaptureMonitor(ObsReplayEngine engine, bool changed, int monitorIndex)
     {
-        if (!ReferenceEquals(engine, _obs) || !engine.IsAutomaticCapture || _config is null)
+        if (!ReferenceEquals(engine, _obs) || engine.IsGameCapture || _config is null)
             return;
         bool indexChanged = _config.MonitorIndex != monitorIndex;
         _config.MonitorIndex = monitorIndex;
@@ -3173,7 +3182,6 @@ public partial class App : Application
             SaveReplay,
             SetReplayEnabledAsync,
             SetAudioSourcesAsync,
-            SetAdvancedAudioSourceEnabledAsync,
             ApplySettingsAsync,
             capabilities,
             _processAudioAvailability,
@@ -3476,71 +3484,6 @@ public partial class App : Application
         }
     }
 
-    private async Task<bool> SetAdvancedAudioSourceEnabledAsync(
-        string? executable,
-        bool enabled)
-    {
-        await _pipelineGate.WaitAsync();
-        Config previous = _config!.Clone();
-        bool wasRunning = IsReplayRunning;
-        try
-        {
-            if (string.IsNullOrWhiteSpace(executable))
-            {
-                if (_config.CaptureMicrophone == enabled)
-                    return true;
-                _config.CaptureMicrophone = enabled;
-            }
-            else
-            {
-                ProcessAudioRoute? route = _config.ProcessAudioRoutes
-                    .FirstOrDefault(candidate => string.Equals(
-                        candidate.Executable,
-                        executable,
-                        StringComparison.OrdinalIgnoreCase));
-                if (route is null)
-                    return false;
-                if (route.Enabled == enabled)
-                    return true;
-                route.Enabled = enabled;
-            }
-
-            _config.Normalize();
-            if (!wasRunning)
-            {
-                _config.Save();
-                UpdateUiState();
-                return true;
-            }
-
-            await StopPipelineCoreAsync();
-            if (await TryStartPipelineCoreAsync(showError: true))
-            {
-                _config.Save();
-                UpdateUiState();
-                return true;
-            }
-            throw new InvalidOperationException(
-                Localization.Text("L.Error.AudioSourceMessage"));
-        }
-        catch (Exception exception)
-        {
-            Log.Write($"Advanced audio source toggle failed; rolling back: {exception}");
-            if (IsReplayRunning)
-                await StopPipelineCoreAsync();
-            _config.CopyFrom(previous);
-            SaveRollbackConfig("advanced audio source toggle");
-            if (wasRunning)
-                await TryStartPipelineCoreAsync(showError: false);
-            UpdateUiState();
-            return false;
-        }
-        finally
-        {
-            _pipelineGate.Release();
-        }
-    }
-
     private async Task WaitForRecoveryShutdownAsync(
         Task shutdownTask,
         TimeSpan timeout,
@@ -3629,7 +3572,7 @@ public partial class App : Application
 
     private async Task<bool> ApplySettingsAsync(
         Config candidate,
-        bool autostartEnabled)
+        bool? autostartEnabled)
     {
         candidate.Normalize();
         Log.Event(DiagnosticLevel.Info, "Settings", "configuration.apply-request", AppDiagnostics.Configuration(candidate));
@@ -3644,7 +3587,8 @@ public partial class App : Application
             if (_recordingIndicator is not null)
             {
                 _recordingIndicator.SetPlacement(
-                    _config.RecordingIndicatorPosition);
+                    _config.RecordingIndicatorPosition,
+                    _config.RecordingIndicatorOnSecondMonitor);
                 _recordingIndicator.SetGameDetected(false);
                 if (_config.ShowRecordingIndicator)
                 {
@@ -3662,12 +3606,14 @@ public partial class App : Application
 
         await _pipelineGate.WaitAsync();
         Config previous = _config!.Clone();
-        bool previousAutostart = await Autostart.IsEnabledAsync();
+        bool? previousAutostart = null;
         bool wasRunning = IsReplayRunning;
         bool pipelineChanged = !previous.PipelineEquals(candidate);
         bool pipelineTouched = false;
         try
         {
+            if (autostartEnabled.HasValue)
+                previousAutostart = await Autostart.IsEnabledAsync();
             ApplyHotkeys(candidate);
 
             bool mustStop = wasRunning &&
@@ -3691,7 +3637,8 @@ public partial class App : Application
                         Localization.Text("L.Engine.BufferStartFailed"));
             }
 
-            await Autostart.SetEnabledAsync(autostartEnabled);
+            if (autostartEnabled is bool enableAutostart)
+                await Autostart.SetEnabledAsync(enableAutostart);
             _config.Save();
             AppDiagnostics.SetOutputDirectory(_config.OutputDirectory);
             UpdateUiState();
@@ -3733,7 +3680,8 @@ public partial class App : Application
             }
             try
             {
-                await Autostart.SetEnabledAsync(previousAutostart);
+                if (previousAutostart is bool restoreAutostart)
+                    await Autostart.SetEnabledAsync(restoreAutostart);
             }
             catch (Exception rollbackException)
             {
@@ -3876,7 +3824,8 @@ public partial class App : Application
 
         _recordingIndicator ??= new ReplayStatusIndicatorWindow();
         _recordingIndicator.SetPlacement(
-            _config.RecordingIndicatorPosition);
+            _config.RecordingIndicatorPosition,
+            _config.RecordingIndicatorOnSecondMonitor);
         _recordingIndicator.SetGameDetected(
             IsReplayRunning &&
             !string.IsNullOrWhiteSpace(_obs?.ActiveGameExecutable));
@@ -3899,7 +3848,8 @@ public partial class App : Application
 
         _recordingIndicator ??= new ReplayStatusIndicatorWindow();
         _recordingIndicator.SetPlacement(
-            _config.RecordingIndicatorPosition);
+            _config.RecordingIndicatorPosition,
+            _config.RecordingIndicatorOnSecondMonitor);
         _recordingIndicator.SetGameDetected(
             !string.IsNullOrWhiteSpace(_obs?.ActiveGameExecutable));
         _recordingIndicator.ShowTransient(
@@ -4017,33 +3967,36 @@ public partial class App : Application
                         return engine.BeginSaveReplay();
                     })
                 .ConfigureAwait(false);
-            diagnostic?.Stage("wait-snapshot");
-            bool snapshotStarted = await WaitForSaveSnapshotAsync(
-                    engine,
-                    operation)
-                .ConfigureAwait(false);
-            if (snapshotStarted)
+#if DEBUG
+            if (_qaFailReplaySaveCompletion)
+                operation = operation with { Completion = FailReplaySaveCompletionForQaAsync(operation.Completion) };
+#endif
+            diagnostic?.Stage("wait-file-completion");
+            string path = await operation.Completion.ConfigureAwait(false);
+            if (!_config!.DiskReplayBufferEnabled)
+            {
+                // OBS may signal "saved" even if its muxer fails while closing the file.
+                diagnostic?.Stage("validate-file");
+                TimeSpan duration = await new FfmpegAdapter().ReadDurationAsync(path)
+                    .ConfigureAwait(false);
+                if (duration <= TimeSpan.Zero)
+                    throw new IOException("The saved replay has no duration.");
+            }
+            try
             {
                 diagnostic?.Stage("advance-window");
-                await RunOnObsThreadAsync(engine.ResetReplayWindow)
+                await RunOnObsThreadAsync(() => engine.ResetReplayWindow(operation))
                     .ConfigureAwait(false);
             }
-
-            diagnostic?.Stage("wait-file-completion", new { snapshotStarted });
-            string path = await operation.Completion.ConfigureAwait(false);
-            if (!snapshotStarted)
+            catch (Exception exception)
             {
-                Log.Write(
-                    "Replay snapshot marker was delayed; advancing window " +
-                    "after mux completion.");
-                await RunOnObsThreadAsync(engine.ResetReplayWindow)
-                    .ConfigureAwait(false);
+                Log.Write($"Could not reset the replay window after saving: {exception}");
             }
             try
             {
                 diagnostic?.Stage("route-file", new { path, operation.GameExecutable });
                 return ReplayPaths.RouteSavedReplay(
-                    _config!,
+                    _config,
                     path,
                     operation.GameExecutable);
             }
@@ -4162,7 +4115,13 @@ public partial class App : Application
         }
     }
 
-    private async void RunReplaySegmentsTest(bool diskReplay = false)
+    private static async Task<string> FailReplaySaveCompletionForQaAsync(Task<string> completion)
+    {
+        await completion.ConfigureAwait(false);
+        throw new IOException(QaReplaySaveFailure);
+    }
+
+    private async void RunReplaySegmentsTest(bool diskReplay, bool failSave)
     {
         try
         {
@@ -4190,7 +4149,40 @@ public partial class App : Application
             }
 
             await Task.Delay(TimeSpan.FromSeconds(6));
+            int beforeFailure = 0;
+            if (failSave)
+            {
+                beforeFailure = await RunOnObsThreadAsync(() => _obs!.AvailableReplaySeconds);
+                if (beforeFailure < 4)
+                    throw new InvalidOperationException($"Insufficient replay history for QA: {beforeFailure}s.");
+
+                _qaFailReplaySaveCompletion = true;
+                try
+                {
+                    await SaveReplayGuardedAsync(_obs!);
+                    throw new InvalidOperationException("The injected save failure was not observed.");
+                }
+                catch (IOException exception) when (exception.Message == QaReplaySaveFailure)
+                {
+                    int afterFailure = await RunOnObsThreadAsync(() => _obs!.AvailableReplaySeconds);
+                    Log.Write($"OBS_FAILED_SAVE_TEST disk={diskReplay}, before={beforeFailure}s, after={afterFailure}s");
+                    if (afterFailure < beforeFailure)
+                        throw new InvalidOperationException("The failed save discarded replay history.");
+                }
+                finally
+                {
+                    _qaFailReplaySaveCompletion = false;
+                }
+            }
+
             string first = await SaveReplayGuardedAsync(_obs!);
+            if (failSave)
+            {
+                TimeSpan retryDuration = await new FfmpegAdapter().ReadDurationAsync(first);
+                Log.Write($"OBS_FAILED_SAVE_TEST disk={diskReplay}, retry={retryDuration.TotalSeconds:F2}s");
+                if (retryDuration.TotalSeconds < beforeFailure - 1)
+                    throw new InvalidOperationException("The retry did not contain the buffered footage.");
+            }
             int availableAfterFirst = _obs!.AvailableReplaySeconds;
             await Task.Delay(TimeSpan.FromSeconds(3));
             string second = await SaveReplayGuardedAsync(_obs);
@@ -4218,34 +4210,6 @@ public partial class App : Application
         }
     }
 #endif
-
-    private async Task<bool> WaitForSaveSnapshotAsync(
-        ObsReplayEngine engine,
-        ReplaySaveOperation operation)
-    {
-        DateTime deadline = DateTime.UtcNow.AddSeconds(5);
-        while (DateTime.UtcNow < deadline)
-        {
-            if (!ReferenceEquals(engine, _obs) ||
-                !IsReplayRunning ||
-                Volatile.Read(ref _exiting) != 0)
-            {
-                throw new InvalidOperationException(
-                    Localization.Text("L.Notify.EnableBeforeSave"));
-            }
-
-            bool started = await RunOnObsThreadAsync(
-                    () => engine.HasSaveSnapshotStarted(operation))
-                .ConfigureAwait(false);
-            if (started)
-                return true;
-            if (operation.Completion.IsCompleted)
-                break;
-            await Task.Delay(15).ConfigureAwait(false);
-        }
-
-        return false;
-    }
 
     private void OnLanguageChanged()
     {
@@ -4378,6 +4342,7 @@ public partial class App : Application
         bool gracefulShutdownCompleted =
             Interlocked.Exchange(ref _exiting, 1) != 0 && _obs is null;
         Localization.Changed -= OnLanguageChanged;
+        GameDetectionService.Shared.Dispose();
         StopDisplayHdrMonitor();
         Interlocked.Exchange(ref _captureMonitor, null)?.Dispose();
         _updateShutdownTimer?.Stop();
@@ -4387,6 +4352,7 @@ public partial class App : Application
         _storePackageLifecycle = null;
         _settingsWindow?.Close();
         _quickPanel?.ClosePermanently();
+        _gameCandidateNotification?.ClosePermanently();
         _hotkeys?.Dispose();
         _tray?.Dispose();
         _tray = null;

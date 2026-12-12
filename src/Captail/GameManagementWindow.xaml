@@ -1,0 +1,76 @@
+<Window x:Class="Captail.GameManagementWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource L.Games.Manage}" Icon="{DynamicResource ApplicationIcon}"
+        Width="760" Height="620" MinWidth="600" MinHeight="440"
+        WindowStartupLocation="CenterOwner" WindowStyle="None" ResizeMode="CanResizeWithGrip"
+        AllowsTransparency="True" Background="Transparent" FontFamily="{StaticResource FontUi}"
+        Foreground="{StaticResource TextPrimaryBrush}">
+    <Window.Resources>
+        <Style TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+                <Border x:Name="Selection" Background="Transparent" CornerRadius="9" BorderThickness="1" BorderBrush="Transparent" Margin="0,0,3,5">
+                    <ContentPresenter HorizontalAlignment="Stretch"/>
+                </Border>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsSelected" Value="True"><Setter TargetName="Selection" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Trigger>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Selection" Property="Background" Value="{StaticResource BgHoverBrush}"/></Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value></Setter>
+        </Style>
+    </Window.Resources>
+    <Border Background="{StaticResource BgWindowGradient}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="1" CornerRadius="14" Padding="18">
+        <Grid>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <DockPanel Margin="0,0,0,14" MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#x2715;" Click="Close_Click"/>
+                <StackPanel><TextBlock Text="{DynamicResource L.Games.Manage}" FontSize="18" FontWeight="Bold"/>
+                    <TextBlock Text="{DynamicResource L.Games.SavedImmediately}" Style="{StaticResource SecondaryText}" Margin="0,5,0,0" TextWrapping="Wrap"/></StackPanel>
+            </DockPanel>
+            <DockPanel Grid.Row="1" Margin="0,0,0,12">
+                <Button DockPanel.Dock="Right" Content="{DynamicResource L.Games.AddExe}" Style="{StaticResource AccentButton}" Margin="8,0,0,0" Click="AddExe_Click"/>
+                <Button DockPanel.Dock="Right" Content="{DynamicResource L.Games.Refresh}" Style="{StaticResource SubtleButton}" Margin="8,0,0,0" Click="Refresh_Click"/>
+                <ComboBox x:Name="ListFilter" DockPanel.Dock="Left" Style="{StaticResource DarkCombo}"
+                          Width="153" Height="36" Margin="0,0,8,0" SelectedIndex="0"
+                          SelectionChanged="ListFilter_SelectionChanged">
+                    <ComboBoxItem Content="{DynamicResource L.Games.ListConfirmed}"/>
+                    <ComboBoxItem Content="{DynamicResource L.Games.ListCandidates}"/>
+                    <ComboBoxItem Content="{DynamicResource L.Games.ListExcluded}"/>
+                </ComboBox>
+                <Grid>
+                    <TextBox x:Name="SearchBox" Style="{StaticResource DarkTextBox}" Height="36" TextChanged="Search_TextChanged" ToolTip="{DynamicResource L.Games.Search}"/>
+                    <TextBlock Text="{DynamicResource L.Games.Search}" Margin="12,0" VerticalAlignment="Center" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" IsHitTestVisible="False">
+                        <TextBlock.Style><Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                        </Style></TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </DockPanel>
+            <ListBox x:Name="GamesList" Grid.Row="2" Background="Transparent" BorderThickness="0" Foreground="{StaticResource TextPrimaryBrush}"
+                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                     SelectionChanged="GamesList_SelectionChanged" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate><DataTemplate>
+                    <Border Padding="10" Margin="0,0,0,6" Background="{StaticResource BgSurfaceBrush}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="1" CornerRadius="8" ToolTip="{Binding Reason}">
+                        <StackPanel>
+                            <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Status}" FontSize="11" Foreground="{DynamicResource AccentBrush}" Margin="10,0,0,0"/>
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis"/></DockPanel>
+                            <TextBlock Text="{Binding Executable}" Style="{StaticResource MonoText}" Margin="0,5,0,0"/>
+                            <TextBlock Text="{Binding Path}" ToolTip="{Binding Path}" Style="{StaticResource SecondaryText}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+                            <TextBlock Text="{Binding Details}" Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate></ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock x:Name="ErrorText" Grid.Row="3" TextWrapping="Wrap" Foreground="#FFE7C0A6" Margin="0,7,0,7"/>
+            <WrapPanel Grid.Row="4" HorizontalAlignment="Right">
+                <Button x:Name="ConfirmButton" Content="{DynamicResource L.Games.Confirm}" Style="{StaticResource SubtleButton}" Margin="0,0,8,0" Click="Confirm_Click"/>
+                <Button x:Name="ExcludeButton" Content="{DynamicResource L.Games.Exclude}" Style="{StaticResource SubtleButton}" Margin="0,0,8,0" Click="Exclude_Click"/>
+                <Button x:Name="ResetButton" Content="{DynamicResource L.Games.Reset}" Style="{StaticResource SubtleButton}" Margin="0,0,8,0" Click="Reset_Click"/>
+                <Button Content="{DynamicResource L.Done}" Style="{StaticResource AccentButton}" Click="Close_Click"/>
+            </WrapPanel>
+        </Grid>
+    </Border>
+</Window>

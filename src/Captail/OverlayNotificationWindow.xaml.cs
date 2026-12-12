@@ -40,6 +40,8 @@ public partial class OverlayNotificationWindow : Window
     // Bumped on every ShowNotification so a stale hide/fade from a previous
     // notification cannot dismiss the one currently on screen.
     private long _sequence;
+    private bool _interactive;
+    private Action<bool>? _gameDecision;
 
     public OverlayNotificationWindow()
     {
@@ -126,6 +128,29 @@ public partial class OverlayNotificationWindow : Window
         Close();
     }
 
+    internal void ShowGameCandidate(string name, Action<bool> decision)
+    {
+        _interactive = true;
+        _gameDecision = decision;
+        Width = 480; Height = 170;
+        GameActions.Visibility = Visibility.Visible;
+        ShowNotification("?", Localization.Text("L.Games.CandidateTitle"), name, OverlayTone.Warning, 30000);
+        MakeClickThrough();
+    }
+
+    internal void DismissGameCandidate() { _gameDecision = null; HideAnimated(); }
+    private void AddGame_Click(object sender, RoutedEventArgs e) => DecideGame(true);
+    private void NotGame_Click(object sender, RoutedEventArgs e) => DecideGame(false);
+    private void DecideGame(bool game)
+    {
+        try { _gameDecision?.Invoke(game); _gameDecision = null; HideAnimated(); }
+        catch (Exception e)
+        {
+            Log.Write($"Game candidate decision failed: {e.Message}");
+            DetailText.Text = Localization.Text("L.Games.SaveFailed");
+        }
+    }
+
     private void HideAnimated()
     {
         _hideTimer.Stop();
@@ -162,7 +187,7 @@ public partial class OverlayNotificationWindow : Window
 
         Marshal.SetLastPInvokeError(0);
         int previousStyles = SetWindowLong(hwnd, GwlExStyle,
-            styles | WsExTransparent | WsExToolWindow | WsExNoActivate);
+            (_interactive ? styles & ~WsExTransparent : styles | WsExTransparent) | WsExToolWindow | WsExNoActivate);
         error = Marshal.GetLastPInvokeError();
         if (previousStyles == 0 && error != 0)
             Log.Write($"Could not make overlay click-through: Win32 error {error}.");
@@ -211,7 +236,7 @@ public partial class OverlayNotificationWindow : Window
         }
     }
 
-    private static bool TryGetOverlayPosition(
+    private bool TryGetOverlayPosition(
         nint hwnd,
         nint monitor,
         out int x,
@@ -230,6 +255,13 @@ public partial class OverlayNotificationWindow : Window
         }
 
         int width = Math.Max(1, window.Right - window.Left);
+        if (_interactive)
+        {
+            int height = Math.Max(1, window.Bottom - window.Top);
+            x = info.Monitor.Left + (info.Monitor.Right - info.Monitor.Left - width) / 2;
+            y = info.Monitor.Top + (info.Monitor.Bottom - info.Monitor.Top - height) / 2;
+            return true;
+        }
         // Window has 12 px transparent shadow inset. This leaves visible card
         // 24 px from monitor's top-right work-area edge.
         x = info.Work.Right - width - 12;

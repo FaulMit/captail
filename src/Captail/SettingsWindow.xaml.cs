@@ -22,8 +22,7 @@ public partial class SettingsWindow : Window
     private readonly Action _saveReplay;
     private readonly Func<bool, Task<bool>> _setReplayEnabled;
     private readonly Func<bool, bool, string, string, Task<bool>> _setAudioSources;
-    private readonly Func<string?, bool, Task<bool>> _setAdvancedAudioSourceEnabled;
-    private readonly Func<Config, bool, Task<bool>> _applySettings;
+    private readonly Func<Config, bool?, Task<bool>> _applySettings;
     private readonly Func<bool, CancellationToken, Task<UpdateRelease?>>
         _checkForUpdates;
     private readonly Func<
@@ -65,11 +64,9 @@ public partial class SettingsWindow : Window
     private readonly AdvancedProcessAudioAvailability _processAudioAvailability;
     private List<ProcessAudioRoute> _pendingProcessAudioRoutes;
     private int _pendingAdvancedMicrophoneTrack;
-    private readonly Dictionary<string, ToggleButton> _dashboardAudioButtons =
-        new(StringComparer.OrdinalIgnoreCase);
-    private string _dashboardAudioSignature = "";
+    private bool _pendingGameAudioRoutingEnabled;
+    private int _pendingGameAudioTrack;
     private bool? _dashboardAdvancedAudio;
-    private int _dashboardAudioBuildVersion;
 
     public bool Applied { get; private set; }
     internal bool IsCapturingHotkey => _capturingHotkeyButton is not null;
@@ -80,8 +77,7 @@ public partial class SettingsWindow : Window
         Action saveReplay,
         Func<bool, Task<bool>> setReplayEnabled,
         Func<bool, bool, string, string, Task<bool>> setAudioSources,
-        Func<string?, bool, Task<bool>> setAdvancedAudioSourceEnabled,
-        Func<Config, bool, Task<bool>> applySettings,
+        Func<Config, bool?, Task<bool>> applySettings,
         EncoderCapabilities capabilities,
         AdvancedProcessAudioAvailability processAudioAvailability,
         Func<bool, CancellationToken, Task<UpdateRelease?>> checkForUpdates,
@@ -95,7 +91,6 @@ public partial class SettingsWindow : Window
         _saveReplay = saveReplay;
         _setReplayEnabled = setReplayEnabled;
         _setAudioSources = setAudioSources;
-        _setAdvancedAudioSourceEnabled = setAdvancedAudioSourceEnabled;
         _applySettings = applySettings;
         _capabilities = capabilities;
         _processAudioAvailability = processAudioAvailability;
@@ -109,6 +104,8 @@ public partial class SettingsWindow : Window
         _runtimeActive = runtimeActive;
         _pendingProcessAudioRoutes = CloneProcessAudioRoutes(config.ProcessAudioRoutes);
         _pendingAdvancedMicrophoneTrack = config.AdvancedMicrophoneTrack;
+        _pendingGameAudioRoutingEnabled = config.GameAudioRoutingEnabled;
+        _pendingGameAudioTrack = config.GameAudioTrack;
 
         InitializeComponent();
         AttachSettingsChangeTracking();
@@ -441,10 +438,12 @@ public partial class SettingsWindow : Window
 
     private void UpdateCaptureSourceState()
     {
-        bool game = GetSelectedTag(CaptureSourceBox, "desktop") == "game";
+        bool gameSource = GetSelectedTag(CaptureSourceBox, "desktop") == "game";
+        AutoGameCaptureRow.Visibility = gameSource ? Visibility.Collapsed : Visibility.Visible;
+        bool gameAudio = gameSource && GetSelectedTag(AudioTrackModeBox, "mixed") != "separate";
         MonitorBox.IsEnabled = true;
         SystemAudioLabel.Text = Localization.Text(
-            game ? "L.Audio.GameAudio" : "L.Audio.SystemAudio");
+            gameAudio ? "L.Audio.GameAudio" : "L.Audio.SystemAudio");
         UpdateAudioRoutingState();
         UpdateAudioDeviceState();
     }
@@ -459,6 +458,7 @@ public partial class SettingsWindow : Window
             SelectByTag(ReplaySizeLimitBox, source.MaxReplaySizeMb.ToString());
             SelectRadioByTag(FpsOptions, source.FrameRate.ToString());
             SelectByTag(CaptureSourceBox, source.CaptureSource);
+            AutoGameCaptureBox.IsChecked = source.AutoGameCaptureEnabled;
             SelectByTag(CodecBox, source.Codec);
             SelectByTag(BitrateBox, source.BitrateMbps.ToString());
             SelectByTag(MonitorBox, source.MonitorIndex.ToString());
@@ -478,10 +478,13 @@ public partial class SettingsWindow : Window
             _pendingProcessAudioRoutes = CloneProcessAudioRoutes(
                 source.ProcessAudioRoutes);
             _pendingAdvancedMicrophoneTrack = source.AdvancedMicrophoneTrack;
+            _pendingGameAudioRoutingEnabled = source.GameAudioRoutingEnabled;
+            _pendingGameAudioTrack = source.GameAudioTrack;
 
             SettingsReplayToggle.IsChecked = source.ReplayEnabled;
             WarnGameOffBox.IsChecked = source.WarnWhenGameStartsWithReplayOff;
             RecordingIndicatorBox.IsChecked = source.ShowRecordingIndicator;
+            RecordingIndicatorSecondMonitorBox.IsChecked = source.RecordingIndicatorOnSecondMonitor;
             SelectRadioByTag(
                 RecordingIndicatorPositionOptions,
                 source.RecordingIndicatorPosition);
@@ -543,11 +546,11 @@ public partial class SettingsWindow : Window
         string primaryAudio = Localization.Text(
             advancedAudio
                 ? "L.Audio.ApplicationAudio"
-                : _config.CaptureSource == "game"
+                : !_config.SeparateAudioTracks && _config.CaptureSource == "game"
                     ? "L.Audio.GameSound"
                     : "L.Audio.SystemSound");
         bool hasPrimaryAudio = advancedAudio
-            ? _config.ProcessAudioRoutes.Any(route => route.Enabled)
+            ? _config.GameAudioRoutingEnabled || _config.ProcessAudioRoutes.Any(route => route.Enabled)
             : _config.CaptureSystemAudio;
         string audio = (hasPrimaryAudio, _config.CaptureMicrophone) switch
         {
@@ -596,18 +599,18 @@ public partial class SettingsWindow : Window
         PrimaryAudioChipText.Text = Localization.Text(
             advancedAudio
                 ? "L.Audio.ApplicationAudio"
-                : _config.CaptureSource == "game"
+                : !_config.SeparateAudioTracks && _config.CaptureSource == "game"
                     ? "L.Audio.Game"
                     : "L.Audio.System");
         SystemSourceChip.ToolTip = advancedAudio
             ? Localization.Text("L.Help.AdvancedRouting")
-            : _config.CaptureSource == "game"
+            : !_config.SeparateAudioTracks && _config.CaptureSource == "game"
                 ? Localization.Text("L.Audio.GameToggleTip")
                 : Localization.Text("L.Audio.ToggleTip");
         SystemSourceChip.IsEnabled = !advancedAudio && _actionInProgress == 0;
         SystemSourceDot.Fill = FindBrush(hasPrimaryAudio ? "AccentBrush" : "TextMutedBrush");
         MicSourceDot.Fill = FindBrush(_config.CaptureMicrophone ? "AccentBrush" : "TextMutedBrush");
-        UpdateDashboardAudioSources(advancedAudio);
+        SwitchDashboardAudioMode(advancedAudio);
 
         string codec = FormatCodec(activeCodec ?? _config.Codec);
         CodecSummaryText.Text = $"{codec} · {FormatResolution(_config.RecordingResolution)}";
@@ -625,44 +628,6 @@ public partial class SettingsWindow : Window
         OutputFolderSummaryText.Text = _config.OutputDirectory;
     }
 
-    private void UpdateDashboardAudioSources(bool advancedAudio)
-    {
-        SwitchDashboardAudioMode(advancedAudio);
-        if (!advancedAudio)
-            return;
-
-        string signature = string.Join(
-            "|",
-            _config.ProcessAudioRoutes
-                .OrderBy(route => route.Track)
-                .ThenBy(route => route.Executable, StringComparer.OrdinalIgnoreCase)
-                .Select(route =>
-                    $"{route.Executable}:{route.Track}:{route.Enabled}")) +
-            $"|mic:{_config.AdvancedMicrophoneTrack}:{_config.CaptureMicrophone}";
-        if (!string.Equals(
-                signature,
-                _dashboardAudioSignature,
-                StringComparison.Ordinal))
-        {
-            _dashboardAudioSignature = signature;
-            RebuildDashboardAudioSources();
-        }
-
-        foreach (ProcessAudioRoute route in _config.ProcessAudioRoutes)
-        {
-            if (_dashboardAudioButtons.TryGetValue(route.Executable, out ToggleButton? button))
-            {
-                button.IsChecked = route.Enabled;
-                button.IsEnabled = _actionInProgress == 0;
-            }
-        }
-        if (_dashboardAudioButtons.TryGetValue("@microphone", out ToggleButton? mic))
-        {
-            mic.IsChecked = _config.CaptureMicrophone;
-            mic.IsEnabled = _actionInProgress == 0;
-        }
-    }
-
     private void SwitchDashboardAudioMode(bool advancedAudio)
     {
         if (_dashboardAdvancedAudio == advancedAudio)
@@ -670,11 +635,11 @@ public partial class SettingsWindow : Window
         _dashboardAdvancedAudio = advancedAudio;
 
         FrameworkElement incoming = advancedAudio
-            ? PerAppAudioSourcePanel
+            ? DashboardAudioRoutingButton
             : SimpleAudioSourcePanel;
         FrameworkElement outgoing = advancedAudio
             ? SimpleAudioSourcePanel
-            : PerAppAudioSourcePanel;
+            : DashboardAudioRoutingButton;
         outgoing.BeginAnimation(OpacityProperty, null);
         outgoing.Visibility = Visibility.Collapsed;
         incoming.Visibility = Visibility.Visible;
@@ -698,211 +663,6 @@ public partial class SettingsWindow : Window
         incoming.BeginAnimation(
             OpacityProperty,
             new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(130)));
-    }
-
-    private void RebuildDashboardAudioSources()
-    {
-        int buildVersion = ++_dashboardAudioBuildVersion;
-        PerAppAudioSourceItems.Children.Clear();
-        _dashboardAudioButtons.Clear();
-
-        foreach (ProcessAudioRoute route in _config.ProcessAudioRoutes
-                     .OrderBy(route => route.Track)
-                     .ThenBy(route => route.Executable, StringComparer.OrdinalIgnoreCase))
-        {
-            ToggleButton button = CreateDashboardAudioSourceButton(
-                route.Executable,
-                Path.GetFileNameWithoutExtension(route.Executable),
-                route.Track,
-                route.Enabled,
-                microphone: false);
-            _dashboardAudioButtons[route.Executable] = button;
-            PerAppAudioSourceItems.Children.Add(button);
-            _ = LoadDashboardProcessIconAsync(
-                button,
-                route.Executable,
-                buildVersion);
-        }
-
-        ToggleButton microphone = CreateDashboardAudioSourceButton(
-            "@microphone",
-            Localization.Text("L.Audio.Microphone"),
-            _config.AdvancedMicrophoneTrack,
-            _config.CaptureMicrophone,
-            microphone: true);
-        _dashboardAudioButtons["@microphone"] = microphone;
-        PerAppAudioSourceItems.Children.Add(microphone);
-    }
-
-    private ToggleButton CreateDashboardAudioSourceButton(
-        string key,
-        string displayName,
-        int track,
-        bool enabled,
-        bool microphone)
-    {
-        var content = new Grid { Width = 24, Height = 24 };
-        if (microphone)
-        {
-            content.Children.Add(new System.Windows.Shapes.Path
-            {
-                Data = (Geometry)FindResource("IconMic"),
-                Stroke = FindBrush("AccentBrush"),
-                StrokeThickness = 1.8,
-                Width = 17,
-                Height = 17,
-                Stretch = Stretch.Uniform,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-        }
-        else
-        {
-            content.Children.Add(new TextBlock
-            {
-                Text = BuildDashboardAudioInitials(displayName),
-                Foreground = FindBrush("AccentBrush"),
-                FontSize = 10.5,
-                FontWeight = FontWeights.ExtraBold,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-        }
-
-        var button = new ToggleButton
-        {
-            Style = (Style)FindResource("PerAppSourceChip"),
-            IsChecked = enabled,
-            Tag = new DashboardAudioSource(key, microphone),
-            ToolTip = $"{displayName} · " + Localization.Format(
-                "L.AdvancedAudio.TrackFormat",
-                track),
-            Content = content,
-        };
-        button.Click += PerAppAudioSource_Click;
-        return button;
-    }
-
-    private async Task LoadDashboardProcessIconAsync(
-        ToggleButton button,
-        string executable,
-        int buildVersion)
-    {
-        string? path = await Task.Run(() => FindRunningExecutablePath(executable));
-        ImageSource? icon = await ProcessIconProvider.GetAsync(path);
-        if (icon is null || buildVersion != _dashboardAudioBuildVersion ||
-            button.Content is not Grid content)
-        {
-            return;
-        }
-
-        content.Children.Clear();
-        content.Children.Add(new Image
-        {
-            Source = icon,
-            Width = 23,
-            Height = 23,
-            Stretch = Stretch.Uniform,
-            SnapsToDevicePixels = true,
-        });
-    }
-
-    private static string? FindRunningExecutablePath(string executable)
-    {
-        string processName = Path.GetFileNameWithoutExtension(executable);
-        foreach (Process process in Process.GetProcessesByName(processName))
-        {
-            using (process)
-            {
-                try
-                {
-                    string? path = process.MainModule?.FileName;
-                    if (!string.IsNullOrWhiteSpace(path))
-                        return path;
-                }
-                catch (Exception exception) when (
-                    exception is Win32Exception or InvalidOperationException or
-                        NotSupportedException)
-                {
-                    // Protected or already exited process; try another instance.
-                }
-            }
-        }
-        return null;
-    }
-
-    private static string BuildDashboardAudioInitials(string displayName)
-    {
-        string normalized = displayName.Trim();
-        if (normalized.Length == 0)
-            return "?";
-        return normalized.Length == 1
-            ? normalized.ToUpperInvariant()
-            : normalized[..2].ToUpperInvariant();
-    }
-
-    private async void PerAppAudioSource_Click(object sender, RoutedEventArgs e)
-    {
-        if (_updatingUi || sender is not ToggleButton button ||
-            button.Tag is not DashboardAudioSource source)
-        {
-            return;
-        }
-        if (!TryBeginAction())
-        {
-            UpdateRuntimeState(_runtimeActive);
-            return;
-        }
-
-        try
-        {
-            bool applied = await _setAdvancedAudioSourceEnabled(
-                source.Microphone ? null : source.Key,
-                button.IsChecked == true);
-            if (applied)
-            {
-                if (source.Microphone)
-                {
-                    _updatingUi = true;
-                    MicBox.IsChecked = _config.CaptureMicrophone;
-                    _updatingUi = false;
-                }
-                else
-                {
-                    ProcessAudioRoute? current = _config.ProcessAudioRoutes
-                        .FirstOrDefault(route => string.Equals(
-                            route.Executable,
-                            source.Key,
-                            StringComparison.OrdinalIgnoreCase));
-                    ProcessAudioRoute? pending = _pendingProcessAudioRoutes
-                        .FirstOrDefault(route => string.Equals(
-                            route.Executable,
-                            source.Key,
-                            StringComparison.OrdinalIgnoreCase));
-                    if (current is not null && pending is not null)
-                        pending.Enabled = current.Enabled;
-                }
-                RefreshSettingsDirtyState();
-            }
-            UpdateRuntimeState(_runtimeActive);
-            AnimatePress(button);
-            if (!applied)
-            {
-                ShowError(
-                    Localization.Text("L.Error.SourceTitle"),
-                    Localization.Text("L.Error.AudioSourceMessage"));
-            }
-        }
-        catch (Exception exception)
-        {
-            HandleUiActionError("Advanced audio source toggle", exception);
-            UpdateRuntimeState(_runtimeActive);
-        }
-        finally
-        {
-            EndAction();
-            UpdateDashboardAudioSources(advancedAudio: true);
-        }
     }
 
     public void UpdateRecoveryState(string detail)
@@ -1097,12 +857,14 @@ public partial class SettingsWindow : Window
         candidate.ReplayEnabled = SettingsReplayToggle.IsChecked == true;
         candidate.WarnWhenGameStartsWithReplayOff = WarnGameOffBox.IsChecked == true;
         candidate.ShowRecordingIndicator = RecordingIndicatorBox.IsChecked == true;
+        candidate.RecordingIndicatorOnSecondMonitor = RecordingIndicatorSecondMonitorBox.IsChecked == true;
         candidate.RecordingIndicatorPosition = GetSelectedRadioTag(
             RecordingIndicatorPositionOptions,
             _config.RecordingIndicatorPosition);
         candidate.BufferSeconds = _pendingBufferSeconds;
         candidate.MaxReplaySizeMb = GetSelectedInt(ReplaySizeLimitBox, 0);
         candidate.CaptureSource = GetSelectedTag(CaptureSourceBox, "desktop");
+        candidate.AutoGameCaptureEnabled = AutoGameCaptureBox.IsChecked == true;
         candidate.Codec = GetSelectedTag(CodecBox, _config.Codec);
         candidate.BitrateMbps = GetSelectedInt(BitrateBox, _config.BitrateMbps);
         candidate.FrameRate = GetSelectedRadioInt(FpsOptions, _config.FrameRate);
@@ -1124,6 +886,8 @@ public partial class SettingsWindow : Window
         candidate.ProcessAudioRoutes = CloneProcessAudioRoutes(
             _pendingProcessAudioRoutes);
         candidate.AdvancedMicrophoneTrack = _pendingAdvancedMicrophoneTrack;
+        candidate.GameAudioRoutingEnabled = _pendingGameAudioRoutingEnabled;
+        candidate.GameAudioTrack = _pendingGameAudioTrack;
         if (candidate.AudioRoutingMode == "advanced")
             candidate.CaptureSystemAudio = false;
         candidate.OutputDirectory = _outputDirectory;
@@ -1153,6 +917,7 @@ public partial class SettingsWindow : Window
         left.ReplayEnabled == right.ReplayEnabled &&
         left.WarnWhenGameStartsWithReplayOff == right.WarnWhenGameStartsWithReplayOff &&
         left.ShowRecordingIndicator == right.ShowRecordingIndicator &&
+        left.RecordingIndicatorOnSecondMonitor == right.RecordingIndicatorOnSecondMonitor &&
         string.Equals(
             left.RecordingIndicatorPosition,
             right.RecordingIndicatorPosition,
@@ -1161,6 +926,7 @@ public partial class SettingsWindow : Window
         left.MaxReplaySizeMb == right.MaxReplaySizeMb &&
         left.DiskReplayBufferEnabled == right.DiskReplayBufferEnabled &&
         string.Equals(left.CaptureSource, right.CaptureSource, StringComparison.Ordinal) &&
+        left.AutoGameCaptureEnabled == right.AutoGameCaptureEnabled &&
         string.Equals(left.Codec, right.Codec, StringComparison.Ordinal) &&
         left.BitrateMbps == right.BitrateMbps &&
         left.FrameRate == right.FrameRate &&
@@ -1189,6 +955,8 @@ public partial class SettingsWindow : Window
             right.AudioRoutingMode,
             StringComparison.Ordinal) &&
         left.AdvancedMicrophoneTrack == right.AdvancedMicrophoneTrack &&
+        left.GameAudioRoutingEnabled == right.GameAudioRoutingEnabled &&
+        left.GameAudioTrack == right.GameAudioTrack &&
         ProcessAudioRoutesEqual(
             left.ProcessAudioRoutes,
             right.ProcessAudioRoutes) &&
@@ -1219,12 +987,7 @@ public partial class SettingsWindow : Window
     private static List<ProcessAudioRoute> CloneProcessAudioRoutes(
         IEnumerable<ProcessAudioRoute>? routes) =>
         (routes ?? [])
-            .Select(route => new ProcessAudioRoute
-            {
-                Executable = route.Executable,
-                Track = route.Track,
-                Enabled = route.Enabled,
-            })
+            .Select(route => route.Clone())
             .OrderBy(route => route.Executable, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
@@ -1238,6 +1001,7 @@ public partial class SettingsWindow : Window
                leftRoutes.Zip(rightRoutes).All(pair =>
                    pair.First.Track == pair.Second.Track &&
                    pair.First.Enabled == pair.Second.Enabled &&
+                   string.Equals(pair.First.GameExecutablePath, pair.Second.GameExecutablePath, StringComparison.OrdinalIgnoreCase) &&
                    string.Equals(
                        pair.First.Executable,
                        pair.Second.Executable,
@@ -1952,7 +1716,7 @@ public partial class SettingsWindow : Window
         string selectedId = isSystem ? _config.SystemAudioDeviceId : _config.MicrophoneDeviceId;
 
         menu.Items.Clear();
-        if (isSystem && _config.CaptureSource == "game")
+        if (isSystem && !_config.SeparateAudioTracks && _config.CaptureSource == "game")
         {
             menu.Items.Add(new MenuItem
             {
@@ -2081,7 +1845,8 @@ public partial class SettingsWindow : Window
 
     private void UpdateAudioDeviceState()
     {
-        bool game = GetSelectedTag(CaptureSourceBox, "desktop") == "game";
+        bool game = GetSelectedTag(AudioTrackModeBox, "mixed") != "separate" &&
+                    GetSelectedTag(CaptureSourceBox, "desktop") == "game";
         bool advanced = GetSelectedTag(AudioTrackModeBox, "mixed") == "advanced";
         SimpleSystemAudioPanel.Visibility = advanced
             ? Visibility.Collapsed
@@ -2099,8 +1864,7 @@ public partial class SettingsWindow : Window
     {
         if (!IsInitialized)
             return;
-        UpdateAudioRoutingState();
-        UpdateAudioDeviceState();
+        UpdateCaptureSourceState();
     }
 
     private void AudioCodecBox_SelectionChanged(
@@ -2117,7 +1881,8 @@ public partial class SettingsWindow : Window
         AdvancedAudioRoutingRow.Visibility = advanced
             ? Visibility.Visible
             : Visibility.Collapsed;
-        bool game = GetSelectedTag(CaptureSourceBox, "desktop") == "game";
+        bool game = GetSelectedTag(AudioTrackModeBox, "mixed") != "separate" &&
+                    GetSelectedTag(CaptureSourceBox, "desktop") == "game";
         AudioTrackHintText.Text = Localization.Text(
             advanced
                 ? "L.Help.AdvancedRouting"
@@ -2146,6 +1911,7 @@ public partial class SettingsWindow : Window
             .ToHashSet();
         if (MicBox.IsChecked == true)
             tracks.Add(_pendingAdvancedMicrophoneTrack);
+        if (_pendingGameAudioRoutingEnabled) tracks.Add(_pendingGameAudioTrack);
 
         AdvancedAudioRoutingSummaryText.Text = appCount == 0
             ? Localization.Text("L.Audio.NoAppsSelected")
@@ -2157,35 +1923,21 @@ public partial class SettingsWindow : Window
 
     private void ConfigureAudioRouting_Click(object sender, RoutedEventArgs e)
     {
-        if (_processAudioAvailability != AdvancedProcessAudioAvailability.Available)
-        {
-            ShowError(
-                Localization.Text("L.Error.AdvancedAudioTitle"),
-                Localization.Text(
-                    _processAudioAvailability ==
-                    AdvancedProcessAudioAvailability.UnsupportedWindowsVersion
-                        ? "L.Engine.ProcessAudioUnsupportedWindows"
-                        : "L.Engine.ProcessAudioSourceUnavailable"));
-            return;
-        }
-
         try
         {
-            var dialog = new ProcessAudioRoutingWindow(
+            ProcessAudioRoutingWindow? dialog = EditAudioRouting(
                 _pendingProcessAudioRoutes,
                 _pendingAdvancedMicrophoneTrack,
                 MicBox.IsChecked == true,
-                AudioRoutingFormatCapabilities.For(
-                    GetSelectedTag(AudioCodecBox, "aac")))
-            {
-                Owner = this,
-            };
-            if (dialog.ShowDialog() != true)
+                GetSelectedTag(AudioCodecBox, "aac"),
+                _pendingGameAudioRoutingEnabled);
+            if (dialog is null)
                 return;
 
             _pendingProcessAudioRoutes = CloneProcessAudioRoutes(
                 dialog.ResultRoutes);
             _pendingAdvancedMicrophoneTrack = dialog.ResultMicrophoneTrack;
+            _pendingGameAudioRoutingEnabled = dialog.KeepLegacyGameAudio;
             UpdateAdvancedAudioSummary();
             RefreshSettingsDirtyState();
         }
@@ -2196,6 +1948,69 @@ public partial class SettingsWindow : Window
                 Localization.Text("L.Error.AdvancedAudioTitle"),
                 exception.Message);
         }
+    }
+
+    private async void DashboardAudioRouting_Click(object sender, RoutedEventArgs e)
+    {
+        if (_updatingUi || !TryBeginAction())
+            return;
+
+        try
+        {
+            ProcessAudioRoutingWindow? dialog = EditAudioRouting(
+                _config.ProcessAudioRoutes,
+                _config.AdvancedMicrophoneTrack,
+                _config.CaptureMicrophone,
+                _config.AudioCodec,
+                _config.GameAudioRoutingEnabled);
+            if (dialog is null)
+                return;
+
+            Config candidate = _config.Clone();
+            candidate.ProcessAudioRoutes = CloneProcessAudioRoutes(dialog.ResultRoutes);
+            candidate.AdvancedMicrophoneTrack = dialog.ResultMicrophoneTrack;
+            candidate.GameAudioRoutingEnabled = dialog.KeepLegacyGameAudio;
+            candidate.Normalize();
+            bool changed = !candidate.PipelineEquals(_config) ||
+                !ProcessAudioRoutesEqual(candidate.ProcessAudioRoutes, _config.ProcessAudioRoutes);
+            if (changed && await _applySettings(candidate, null))
+                Applied = true;
+        }
+        catch (Exception exception)
+        {
+            HandleUiActionError("Apply dashboard application audio routing", exception);
+        }
+        finally
+        {
+            EndAction();
+        }
+    }
+
+    private ProcessAudioRoutingWindow? EditAudioRouting(
+        IReadOnlyList<ProcessAudioRoute> routes,
+        int microphoneTrack,
+        bool microphoneEnabled,
+        string audioCodec,
+        bool migrateGameAudio)
+    {
+        if (_processAudioAvailability != AdvancedProcessAudioAvailability.Available)
+        {
+            ShowError(
+                Localization.Text("L.Error.AdvancedAudioTitle"),
+                Localization.Text(
+                    _processAudioAvailability == AdvancedProcessAudioAvailability.UnsupportedWindowsVersion
+                        ? "L.Engine.ProcessAudioUnsupportedWindows"
+                        : "L.Engine.ProcessAudioSourceUnavailable"));
+            return null;
+        }
+
+        var dialog = new ProcessAudioRoutingWindow(
+            routes, microphoneTrack, microphoneEnabled,
+            AudioRoutingFormatCapabilities.For(audioCodec), migrateGameAudio)
+        {
+            Owner = this,
+        };
+        return dialog.ShowDialog() == true ? dialog : null;
     }
 
 #if DEBUG
@@ -2388,6 +2203,7 @@ public partial class SettingsWindow : Window
         }
         if (advancedAudio &&
             _pendingProcessAudioRoutes.Count == 0 &&
+            !_pendingGameAudioRoutingEnabled &&
             MicBox.IsChecked != true)
         {
             ShowError(
@@ -2403,12 +2219,15 @@ public partial class SettingsWindow : Window
         candidate.WarnWhenGameStartsWithReplayOff = WarnGameOffBox.IsChecked == true;
         candidate.ShowRecordingIndicator =
             RecordingIndicatorBox.IsChecked == true;
+        candidate.RecordingIndicatorOnSecondMonitor =
+            RecordingIndicatorSecondMonitorBox.IsChecked == true;
         candidate.RecordingIndicatorPosition = GetSelectedRadioTag(
             RecordingIndicatorPositionOptions,
             _config.RecordingIndicatorPosition);
         candidate.BufferSeconds = _pendingBufferSeconds;
         candidate.MaxReplaySizeMb = GetSelectedInt(ReplaySizeLimitBox, 0);
         candidate.CaptureSource = GetSelectedTag(CaptureSourceBox, "desktop");
+        candidate.AutoGameCaptureEnabled = AutoGameCaptureBox.IsChecked == true;
         string selectedCodec = GetSelectedTag(CodecBox, _config.Codec);
         if (!_capabilities.Supports(selectedCodec))
         {
@@ -2441,6 +2260,8 @@ public partial class SettingsWindow : Window
             candidate.ProcessAudioRoutes = CloneProcessAudioRoutes(
                 _pendingProcessAudioRoutes);
             candidate.AdvancedMicrophoneTrack = _pendingAdvancedMicrophoneTrack;
+            candidate.GameAudioRoutingEnabled = _pendingGameAudioRoutingEnabled;
+            candidate.GameAudioTrack = _pendingGameAudioTrack;
             candidate.OutputDirectory = _outputDirectory;
             candidate.OrganizeReplaysByGame = OrganizeByGameBox.IsChecked == true;
             candidate.AccentColor = GetSelectedRadioTag(
@@ -2497,8 +2318,7 @@ public partial class SettingsWindow : Window
         DashboardCaptureModeOptions.IsEnabled = false;
         SystemSourceChip.IsEnabled = false;
         MicSourceChip.IsEnabled = false;
-        foreach (ToggleButton button in _dashboardAudioButtons.Values)
-            button.IsEnabled = false;
+        DashboardAudioRoutingButton.IsEnabled = false;
         SettingsReplayToggle.IsEnabled = false;
         DoneButton.IsEnabled = false;
         CancelSettingsButton.IsEnabled = false;
@@ -2515,8 +2335,7 @@ public partial class SettingsWindow : Window
             "advanced",
             StringComparison.OrdinalIgnoreCase);
         MicSourceChip.IsEnabled = true;
-        foreach (ToggleButton button in _dashboardAudioButtons.Values)
-            button.IsEnabled = true;
+        DashboardAudioRoutingButton.IsEnabled = true;
         SettingsReplayToggle.IsEnabled = true;
         DoneButton.IsEnabled = true;
         CancelSettingsButton.IsEnabled = true;
@@ -3134,7 +2953,6 @@ public partial class SettingsWindow : Window
         public bool CanTrim { get; }
     }
 
-    private sealed record DashboardAudioSource(string Key, bool Microphone);
 
     private Brush FindBrush(string key) => (Brush)FindResource(key);
 }

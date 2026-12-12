@@ -183,12 +183,43 @@
                         BorderBrush="{DynamicResource AccentDimBrush}"
                         BorderThickness="1"
                         Click="PlayerHelp_Click"/>
-                <Button Grid.Column="4" Style="{StaticResource IconButton}"
-                        Click="Close_Click" ToolTip="{DynamicResource L.Close}">
-                    <Path Data="M6 6l12 12 M18 6L6 18"
-                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                          StrokeThickness="1.8" Width="13" Height="13" Stretch="Uniform"/>
-                </Button>
+                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="EditorMaximizeButton" Click="ToggleMaximized_Click"
+                            AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                                <Setter Property="ToolTip" Value="{DynamicResource L.Maximize}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                 Value="Maximized">
+                                        <Setter Property="ToolTip" Value="{DynamicResource L.RestoreWindow}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1.5" StrokeLineJoin="Round"
+                              Width="13" Height="13" Stretch="Uniform">
+                            <Path.Style>
+                                <Style TargetType="Path">
+                                    <Setter Property="Data" Value="M2 2H14V14H2Z"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                     Value="Maximized">
+                                            <Setter Property="Data" Value="M5 5V2H14V11H11 M2 5H11V14H2Z"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Path.Style>
+                        </Path>
+                    </Button>
+                    <Button Style="{StaticResource IconButton}" Click="Close_Click"
+                            ToolTip="{DynamicResource L.Close}">
+                        <Path Data="M6 6l12 12 M18 6L6 18"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1.8" Width="13" Height="13" Stretch="Uniform"/>
+                    </Button>
+                </StackPanel>
             </Grid>
 
             <Grid x:Name="EditorWorkspace" Grid.Row="1" Grid.Column="0"

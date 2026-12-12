@@ -98,7 +98,7 @@ internal static class AppDiagnostics
 
     internal static object Configuration(Config config) => new
     {
-        config.CaptureMode, config.CaptureSource, config.ReplayEnabled,
+        config.CaptureMode, config.CaptureSource, config.AutoGameCaptureEnabled, config.ReplayEnabled,
         storage = config.DiskReplayBufferEnabled ? "disk" : "ram",
         config.BufferSeconds, config.FrameRate, config.BitrateMbps,
         config.Codec, config.RecordingResolution, config.AudioCodec,

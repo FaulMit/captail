@@ -1017,45 +1017,6 @@
     </Setter>
   </Style>
 
-  <Style x:Key="PerAppSourceChip" TargetType="ToggleButton">
-    <Setter Property="Width" Value="42"/>
-    <Setter Property="Height" Value="42"/>
-    <Setter Property="Margin" Value="0,0,8,0"/>
-    <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}"/>
-    <Setter Property="Cursor" Value="Hand"/>
-    <Setter Property="Template">
-      <Setter.Value>
-        <ControlTemplate TargetType="ToggleButton">
-          <Border x:Name="Bd"
-                  Background="#FF14181B"
-                  BorderBrush="{StaticResource DividerBrush}"
-                  BorderThickness="1"
-                  CornerRadius="10">
-            <ContentPresenter HorizontalAlignment="Center"
-                              VerticalAlignment="Center"/>
-          </Border>
-          <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Bd" Property="Background"
-                      Value="{StaticResource BgHoverBrush}"/>
-              <Setter TargetName="Bd" Property="BorderBrush" Value="#FF3A4A45"/>
-            </Trigger>
-            <Trigger Property="IsChecked" Value="True">
-              <Setter TargetName="Bd" Property="Background"
-                      Value="{DynamicResource AccentChipBgBrush}"/>
-              <Setter TargetName="Bd" Property="BorderBrush"
-                      Value="{DynamicResource AccentChipBorderBrush}"/>
-              <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
-            </Trigger>
-            <Trigger Property="IsEnabled" Value="False">
-              <Setter Property="Opacity" Value="0.45"/>
-            </Trigger>
-          </ControlTemplate.Triggers>
-        </ControlTemplate>
-      </Setter.Value>
-    </Setter>
-  </Style>
-
   <!-- ============ COMBOBOX ============ -->
   <Style x:Key="DarkComboItem" TargetType="ComboBoxItem">
     <Setter Property="Foreground" Value="{StaticResource TextValueBrush}"/>

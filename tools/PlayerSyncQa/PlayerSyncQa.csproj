@@ -9,6 +9,5 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/Captail/MpvHost.cs" Link="MpvHost.cs" />
-    <Compile Include="../../src/Captail/SingleThreadTaskScheduler.cs" Link="SingleThreadTaskScheduler.cs" />
   </ItemGroup>
 </Project>

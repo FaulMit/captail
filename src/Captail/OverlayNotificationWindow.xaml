@@ -46,6 +46,10 @@
                            FontSize="11.5"
                            Margin="0,4,0,0"
                            TextTrimming="CharacterEllipsis"/>
+                <StackPanel x:Name="GameActions" Orientation="Horizontal" Margin="0,12,0,0" Visibility="Collapsed">
+                    <Button x:Name="AddGameButton" Content="{DynamicResource L.Games.Confirm}" Style="{StaticResource AccentButton}" Focusable="False" Margin="0,0,8,0" Click="AddGame_Click"/>
+                    <Button Content="{DynamicResource L.Games.NotGame}" Style="{StaticResource SubtleButton}" Focusable="False" Click="NotGame_Click"/>
+                </StackPanel>
             </StackPanel>
 
             <Border Grid.ColumnSpan="2"

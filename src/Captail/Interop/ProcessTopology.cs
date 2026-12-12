@@ -13,6 +13,7 @@ internal sealed record ProcessNode(
     string Executable)
 {
     internal ProcessIdentity? ParentIdentity { get; init; }
+    internal string ExecutablePath { get; init; } = "";
 }
 
 internal sealed record RoutedProcessRoot(ProcessNode Node, int Track);
@@ -232,7 +233,8 @@ internal sealed class ProcessSnapshot
             return;
         }
 
-        string executable = QueryExecutable(process);
+        string fullPath = QueryExecutablePath(process);
+        string executable = NormalizeExecutable(fullPath);
         if (executable.Length == 0)
             executable = NormalizeExecutable(entry.ExecutableFile);
         if (executable.Length == 0)
@@ -244,16 +246,21 @@ internal sealed class ProcessSnapshot
         nodes.Add(new ProcessNode(
             new ProcessIdentity(processId, creation),
             entry.ParentProcessId,
-            executable));
+            executable) { ExecutablePath = fullPath });
     }
 
-    private static string QueryExecutable(SafeProcessHandle process)
+    internal static string QueryExecutablePath(SafeProcessHandle process)
     {
         uint capacity = 1024;
         var buffer = new StringBuilder(checked((int)capacity));
         if (!ProcessNative.QueryFullProcessImageName(process, 0, buffer, ref capacity))
-            return "";
-        return NormalizeExecutable(buffer.ToString());
+        {
+            if (Marshal.GetLastWin32Error() != 122) return "";
+            capacity = 32768;
+            buffer = new StringBuilder((int)capacity);
+            if (!ProcessNative.QueryFullProcessImageName(process, 0, buffer, ref capacity)) return "";
+        }
+        return buffer.ToString();
     }
 
     private bool HasSelectedAncestor(

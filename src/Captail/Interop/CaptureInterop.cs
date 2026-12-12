@@ -83,6 +83,7 @@ internal static class CaptureInterop
 
     private const uint EddGetDeviceInterfaceName = 1;
     private const uint MonitorDefaultToNearest = 2;
+    private const uint MonitorInfoPrimary = 1;
 
     public sealed record MonitorInfo(
         nint Handle,
@@ -101,6 +102,8 @@ internal static class CaptureInterop
         public nint Window { get; init; }
         public string Title { get; init; } = "";
         public string WindowClass { get; init; } = "";
+        public uint ProcessId { get; init; }
+        public long CreationTime { get; init; }
     }
 
     public static List<MonitorInfo> EnumerateMonitors()
@@ -147,36 +150,55 @@ internal static class CaptureInterop
         return monitors;
     }
 
+    internal static nint FindSecondaryMonitor()
+    {
+        nint secondary = 0;
+        EnumDisplayMonitors(0, 0, (nint monitor, nint _, ref Rect bounds, nint _) =>
+        {
+            var info = new MonitorInfoNative
+            {
+                Size = (uint)Marshal.SizeOf<MonitorInfoNative>(),
+                Device = "",
+            };
+            if (bounds.Right <= bounds.Left || bounds.Bottom <= bounds.Top ||
+                !GetMonitorInfo(monitor, ref info) || (info.Flags & MonitorInfoPrimary) != 0)
+            {
+                return true;
+            }
+
+            secondary = monitor;
+            return false;
+        }, 0);
+        return secondary;
+    }
+
     public static string ForegroundExecutable()
         => ForegroundApplication().Executable;
 
     public static ForegroundAppInfo ForegroundApplication()
     {
         nint window = GetForegroundWindow();
+        ForegroundAppInfo info = WindowApplication(window);
+        return GetForegroundWindow() == window ? info : new ForegroundAppInfo("", "", false);
+    }
+
+    internal static ForegroundAppInfo WindowApplication(nint window)
+    {
         if (window == 0 || GetWindowThreadProcessId(window, out uint processId) == 0)
             return new ForegroundAppInfo("", "", false);
         try
         {
-            using Process process = Process.GetProcessById((int)processId);
-            string executable = process.ProcessName + ".exe";
-            string fullPath = "";
-            try
-            {
-                fullPath = process.MainModule?.FileName ?? "";
-            }
-            catch (Exception exception) when (
-                exception is InvalidOperationException or Win32Exception or
-                NotSupportedException)
-            {
-                // Process name still allows normal hook/foreground matching.
-            }
+            using var process = ProcessNative.OpenProcess(ProcessNative.ProcessQueryLimitedInformation, false, processId);
+            if (process.IsInvalid) return new ForegroundAppInfo("", "", false);
+            string fullPath = ProcessSnapshot.QueryExecutablePath(process);
+            string executable = System.IO.Path.GetFileName(fullPath);
+            ProcessNative.GetProcessTimes(process, out ProcessNative.FileTime creation, out _, out _, out _);
 
             var title = new StringBuilder(1025);
             var windowClass = new StringBuilder(256);
             int titleLength = GetWindowText(window, title, title.Capacity);
             int classLength = GetClassName(window, windowClass, windowClass.Capacity);
-            // Focus can change while process metadata is being read.
-            if (GetForegroundWindow() != window)
+            if (GetWindowThreadProcessId(window, out uint currentId) == 0 || currentId != processId)
                 return new ForegroundAppInfo("", "", false);
             return new ForegroundAppInfo(
                 executable,
@@ -186,6 +208,8 @@ internal static class CaptureInterop
                 Window = window,
                 Title = titleLength > 0 ? title.ToString() : "",
                 WindowClass = classLength > 0 ? windowClass.ToString() : "",
+                ProcessId = processId,
+                CreationTime = unchecked((long)(((ulong)creation.HighDateTime << 32) | creation.LowDateTime)),
             };
         }
         catch (Exception exception) when (

@@ -7,6 +7,8 @@
   <sys:String x:Key="L.Settings">设置</sys:String>
   <sys:String x:Key="L.Done">完成</sys:String>
   <sys:String x:Key="L.Minimize">最小化</sys:String>
+  <sys:String x:Key="L.Maximize">最大化窗口</sys:String>
+  <sys:String x:Key="L.RestoreWindow">还原窗口大小</sys:String>
   <sys:String x:Key="L.Close">关闭</sys:String>
   <sys:String x:Key="L.Footer.GitHubTip">在 GitHub 上打开 Captail</sys:String>
   <sys:String x:Key="L.Footer.About">关于</sys:String>
@@ -72,6 +74,8 @@
   <sys:String x:Key="L.Help.WarnGameOff">检测到游戏启动且即时回放已关闭时显示一次安静通知。不会自动开启录制。</sys:String>
   <sys:String x:Key="L.Replay.RecordingIndicator">录制指示器</sys:String>
   <sys:String x:Key="L.Replay.RecordingIndicatorHint">在所选屏幕角落显示的小状态图标</sys:String>
+  <sys:String x:Key="L.Replay.IndicatorSecondMonitor">在第二台显示器上显示指示器</sys:String>
+  <sys:String x:Key="L.Replay.IndicatorSecondMonitorHint">只有一台显示器时，指示器会跟随当前活动窗口。</sys:String>
   <sys:String x:Key="L.Replay.IndicatorPosition">指示器位置</sys:String>
   <sys:String x:Key="L.Replay.BufferLength">缓冲时长</sys:String>
   <sys:String x:Key="L.Duration.15s">15 秒</sys:String>
@@ -103,6 +107,8 @@
 
   <sys:String x:Key="L.Video.Source">来源</sys:String>
   <sys:String x:Key="L.Video.Desktop">桌面</sys:String>
+  <sys:String x:Key="L.Video.AutoGameCapture">自动游戏捕获</sys:String>
+  <sys:String x:Key="L.Video.AutoGameCaptureHint">可以直接捕获游戏时，从所选显示器切换到游戏捕获。</sys:String>
   <sys:String x:Key="L.Video.GameSource">游戏 · OBS 游戏捕获</sys:String>
   <sys:String x:Key="L.Video.Game">游戏</sys:String>
   <sys:String x:Key="L.Video.Codec">视频编码格式</sys:String>
@@ -123,7 +129,7 @@
   <sys:String x:Key="L.Video.DesktopLower">桌面</sys:String>
   <sys:String x:Key="L.Video.GameLower">游戏</sys:String>
   <sys:String x:Key="L.Video.SourceShort">来源</sys:String>
-  <sys:String x:Key="L.Help.VideoSource">桌面模式录制所选显示器，并在出现全屏游戏时自动切换到直接的游戏捕获。游戏捕获模式会等待任意全屏游戏，且绝不录制桌面。两种模式下回放缓冲区都会保持运行。</sys:String>
+  <sys:String x:Key="L.Help.VideoSource">“桌面”录制所选显示器。“游戏捕获”直接录制检测到的游戏。</sys:String>
   <sys:String x:Key="L.Help.VideoCodec.Av1">AV1 — 最新、最高效的编码格式。相同码率下画面更清晰，或相同画质下文件更小。GeForce RTX 40/50、Radeon RX 7000 和 Intel Arc 支持硬件编码。</sys:String>
   <sys:String x:Key="L.Help.VideoCodec.Hevc">HEVC — 压缩效率接近 AV1，并受到更多现代 GPU 的支持。</sys:String>
   <sys:String x:Key="L.Help.VideoCodec.H264">H.264 — 占用空间更大，但几乎处处可播放。</sys:String>
@@ -143,7 +149,7 @@
   <sys:String x:Key="L.Audio.Separate">独立音轨</sys:String>
   <sys:String x:Key="L.Audio.Codec">音频编码格式</sys:String>
   <sys:String x:Key="L.Help.MicBoost">在编码前提高麦克风增益。当音量调到 100% 仍然偏小的时候使用。增益过高也会放大噪声，并可能让大声说话时出现失真。</sys:String>
-  <sys:String x:Key="L.Help.AudioTracks">混合音频便于分享。分离模式从所有输出设备将系统、检测到的游戏和麦克风录制到独立音轨。系统音轨不包含游戏声音；未检测到游戏时，游戏音轨保持静音。</sys:String>
+  <sys:String x:Key="L.Help.AudioTracks">混合音频便于分享。分离模式录制两条音轨：所选输出设备上包含游戏的系统音频，以及所选麦克风。要分离应用程序，请使用按应用路由。</sys:String>
   <sys:String x:Key="L.Help.ApplicationAudio">选择 Captail 要录制的应用，并为每个应用分配音轨。未勾选的应用不会被录制。可用音轨数量取决于所选音频编码器。</sys:String>
   <sys:String x:Key="L.Help.AudioCodec">AAC 保存为 MP4，几乎兼容所有播放器和剪辑软件。Opus 效率更高，在较低码率下音质也很好，但使用 MKV 容器，可能需要较新的剪辑软件。</sys:String>
 
@@ -383,6 +389,7 @@
   <sys:String x:Key="L.Unit.Minutes">{0} 分钟</sys:String>
   <sys:String x:Key="L.Unit.GB">{0} GB</sys:String>
   <sys:String x:Key="L.Audio.PerAppRouting">按应用分配</sys:String>
+  <sys:String x:Key="L.Audio.ConfigurePerAppRouting">配置应用音频路由</sys:String>
   <sys:String x:Key="L.Audio.ConfigureRouting">配置</sys:String>
   <sys:String x:Key="L.Audio.NoAppsSelected">未选择应用</sys:String>
   <sys:String x:Key="L.Audio.RoutingSummary">{0} 个应用 · {1} 条音轨</sys:String>
@@ -501,4 +508,28 @@
   <sys:String x:Key="L.Library.UploadToYouTube">上传到 YouTube</sys:String>
   <sys:String x:Key="L.Library.UploadToYouTubeHint">在浏览器中打开 YouTube Studio。请先导出编辑后的片段，然后在 Studio 中选择该文件。</sys:String>
   <sys:String x:Key="L.Library.YouTubeStudioOpenFailed">无法打开 YouTube Studio。请检查默认浏览器。</sys:String>
+
+  <sys:String x:Key="L.Games.Category">Game</sys:String>
+  <sys:String x:Key="L.Games.SelectDetected">选择已检测到的游戏</sys:String>
+  <sys:String x:Key="L.Games.Manage">Manage games</sys:String>
+  <sys:String x:Key="L.Games.Running">Running</sys:String>
+  <sys:String x:Key="L.Games.NoRunning">No confirmed games running</sys:String>
+  <sys:String x:Key="L.Games.SavedImmediately">Game rules save immediately. Excluding removes a game from Captail; files stay on disk.</sys:String>
+  <sys:String x:Key="L.Games.AddExe">Add .exe…</sys:String>
+  <sys:String x:Key="L.Games.Refresh">Refresh</sys:String>
+  <sys:String x:Key="L.Games.Search">Search games or executable paths</sys:String>
+  <sys:String x:Key="L.Games.Confirm">Add game</sys:String>
+  <sys:String x:Key="L.Games.NotGame">Not a game</sys:String>
+  <sys:String x:Key="L.Games.Exclude">Remove / exclude</sys:String>
+  <sys:String x:Key="L.Games.Reset">Reset rule</sys:String>
+  <sys:String x:Key="L.Games.SaveFailed">Could not save game rule. Check access to Captail settings.</sys:String>
+  <sys:String x:Key="L.Games.Game">Game</sys:String>
+  <sys:String x:Key="L.Games.NonGame">Non-game / excluded</sys:String>
+  <sys:String x:Key="L.Games.Unknown">Unknown / needs confirmation</sys:String>
+  <sys:String x:Key="L.Games.Missing">Executable missing</sys:String>
+  <sys:String x:Key="L.Games.Installed">Not running</sys:String>
+  <sys:String x:Key="L.Games.CandidateTitle">Potential game — recording is off</sys:String>
+  <sys:String x:Key="L.Games.ListConfirmed">已确认游戏</sys:String>
+  <sys:String x:Key="L.Games.ListCandidates">候选项</sys:String>
+  <sys:String x:Key="L.Games.ListExcluded">排除项</sys:String>
 </ResourceDictionary>

@@ -161,7 +161,7 @@ internal static class Program
         Config actual = config ?? new Config { ReplayEnabled = false };
         var window = new SettingsWindow(actual, false, () => { },
             _ => Task.FromResult(true), (_, _, _, _) => Task.FromResult(true),
-            (_, _) => Task.FromResult(true), (candidate, _) => { actual.CopyFrom(candidate); return Task.FromResult(true); }, capabilities,
+            (candidate, _) => { actual.CopyFrom(candidate); return Task.FromResult(true); }, capabilities,
             AdvancedProcessAudioAvailability.Available, (_, _) => Task.FromResult<UpdateRelease?>(null),
             (_, _, _) => Task.CompletedTask);
         Windows.Add(window);
@@ -571,12 +571,9 @@ internal static class Program
                 string SaveAndAdvance()
                 {
                     ReplaySaveOperation operation = engine.BeginSaveReplay();
-                    DateTime deadline = DateTime.UtcNow.AddSeconds(8);
-                    while (!engine.HasSaveSnapshotStarted(operation) && !operation.Completion.IsCompleted && DateTime.UtcNow < deadline)
-                        Thread.Sleep(15);
-                    Check(engine.HasSaveSnapshotStarted(operation));
-                    engine.ResetReplayWindow();
-                    return operation.Completion.GetAwaiter().GetResult();
+                    string path = operation.Completion.GetAwaiter().GetResult();
+                    engine.ResetReplayWindow(operation);
+                    return path;
                 }
                 void Validate(string path)
                 {
@@ -643,7 +640,9 @@ internal static class Program
             catch (OperationCanceledException) { }
             try { buffer.BeginSave(() => false, CancellationToken.None); throw new InvalidOperationException("Rejected split ignored."); }
             catch (InvalidOperationException exception) when (exception.Message == Captail.Localization.Text("L.Engine.SaveRejected")) { }
-            buffer.AdvanceWindow();
+            buffer.AdvanceWindow(18);
+            Check(buffer.GetAvailableSeconds(20) == 2 && buffer.BufferedBytes > 0);
+            buffer.AdvanceWindow(20);
             Check(buffer.GetAvailableSeconds(20) == 0);
         }
         Check(!Directory.Exists(session));

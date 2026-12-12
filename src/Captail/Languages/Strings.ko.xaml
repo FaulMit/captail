@@ -7,6 +7,8 @@
   <sys:String x:Key="L.Settings">설정</sys:String>
   <sys:String x:Key="L.Done">완료</sys:String>
   <sys:String x:Key="L.Minimize">최소화</sys:String>
+  <sys:String x:Key="L.Maximize">창 최대화</sys:String>
+  <sys:String x:Key="L.RestoreWindow">창 크기 복원</sys:String>
   <sys:String x:Key="L.Close">닫기</sys:String>
   <sys:String x:Key="L.Footer.GitHubTip">GitHub에서 Captail 열기</sys:String>
   <sys:String x:Key="L.Footer.About">정보</sys:String>
@@ -72,6 +74,8 @@
   <sys:String x:Key="L.Help.WarnGameOff">인스턴트 리플레이가 꺼진 상태에서 게임을 감지하면 알림을 한 번 표시합니다. 녹화는 자동으로 켜지지 않습니다.</sys:String>
   <sys:String x:Key="L.Replay.RecordingIndicator">녹화 표시</sys:String>
   <sys:String x:Key="L.Replay.RecordingIndicatorHint">선택한 화면 모서리에 있는 작은 상태 아이콘</sys:String>
+  <sys:String x:Key="L.Replay.IndicatorSecondMonitor">보조 모니터에 표시기 표시</sys:String>
+  <sys:String x:Key="L.Replay.IndicatorSecondMonitorHint">모니터가 하나뿐이면 표시기가 활성 창을 따라갑니다.</sys:String>
   <sys:String x:Key="L.Replay.IndicatorPosition">표시기 위치</sys:String>
   <sys:String x:Key="L.Replay.BufferLength">버퍼 길이</sys:String>
   <sys:String x:Key="L.Duration.15s">15초</sys:String>
@@ -103,6 +107,8 @@
 
   <sys:String x:Key="L.Video.Source">소스</sys:String>
   <sys:String x:Key="L.Video.Desktop">데스크탑</sys:String>
+  <sys:String x:Key="L.Video.AutoGameCapture">자동 게임 캡처</sys:String>
+  <sys:String x:Key="L.Video.AutoGameCaptureHint">직접 캡처가 가능하면 선택한 모니터에서 게임 캡처로 전환합니다.</sys:String>
   <sys:String x:Key="L.Video.GameSource">게임 · OBS 게임 캡처</sys:String>
   <sys:String x:Key="L.Video.Game">게임</sys:String>
   <sys:String x:Key="L.Video.Codec">코덱</sys:String>
@@ -123,7 +129,7 @@
   <sys:String x:Key="L.Video.DesktopLower">데스크탑</sys:String>
   <sys:String x:Key="L.Video.GameLower">게임</sys:String>
   <sys:String x:Key="L.Video.SourceShort">소스</sys:String>
-  <sys:String x:Key="L.Help.VideoSource">‘데스크탑’은 선택한 모니터를 녹화하며 전체 화면 게임이 나타나면 자동으로 직접 캡처로 전환합니다. ‘게임’은 전체 화면 게임을 기다리며 데스크탑을 녹화하지 않습니다. 리플레이 버퍼는 두 모드 모두에서 활성 상태를 유지합니다.</sys:String>
+  <sys:String x:Key="L.Help.VideoSource">데스크탑은 선택한 모니터를 녹화합니다. 게임 캡처는 감지된 게임을 직접 녹화합니다.</sys:String>
   <sys:String x:Key="L.Help.VideoCodec.Av1">AV1 — 가장 최신이고 효율적인 코덱입니다. 같은 비트레이트에서 더 선명하거나, 같은 화질에서 파일이 더 작습니다. GeForce RTX 40/50, Radeon RX 7000, Intel Arc가 하드웨어 인코딩을 지원합니다.</sys:String>
   <sys:String x:Key="L.Help.VideoCodec.Hevc">HEVC — AV1에 가까운 압축 효율을 제공하며 더 많은 최신 GPU에서 지원됩니다.</sys:String>
   <sys:String x:Key="L.Help.VideoCodec.H264">H.264 — 파일 크기는 더 크지만 거의 모든 플레이어와 편집기에서 열립니다.</sys:String>
@@ -143,7 +149,7 @@
   <sys:String x:Key="L.Audio.Separate">별도의 트랙</sys:String>
   <sys:String x:Key="L.Audio.Codec">오디오 코덱</sys:String>
   <sys:String x:Key="L.Help.MicBoost">인코딩하기 전에 마이크 게인을 높입니다. 볼륨 100%가 여전히 조용할 때 사용하세요. 부스트를 너무 높이면 소음이 증가하고 큰 소리가 왜곡될 수도 있습니다.</sys:String>
-  <sys:String x:Key="L.Help.AudioTracks">믹스된 오디오는 공유하기 쉽습니다. 분리 모드는 모든 출력 장치의 시스템, 감지된 게임, 마이크를 각각의 트랙에 녹음합니다. 게임 소리는 시스템 트랙에서 제외되며 게임이 감지되지 않으면 게임 트랙은 무음입니다.</sys:String>
+  <sys:String x:Key="L.Help.AudioTracks">믹스된 오디오는 공유하기 쉽습니다. 분리 모드는 선택한 출력 장치의 게임을 포함한 시스템 오디오와 선택한 마이크를 두 트랙에 녹음합니다. 앱을 분리하려면 앱별 라우팅을 사용하세요.</sys:String>
   <sys:String x:Key="L.Help.ApplicationAudio">Captail이 녹음할 앱을 선택하고 각 앱에 트랙을 지정하세요. 선택하지 않은 앱은 녹음되지 않습니다. 사용 가능한 트랙 수는 선택한 오디오 코덱에 따라 달라집니다.</sys:String>
   <sys:String x:Key="L.Help.AudioCodec">AAC는 MP4로 저장되며 거의 모든 플레이어 및 편집자와 작동합니다. Opus는 효율적이고 낮은 비트 전송률에서도 좋은 소리를 내지만 MKV를 사용하므로 최신 편집기가 필요할 수 있습니다.</sys:String>
 
@@ -383,6 +389,7 @@
   <sys:String x:Key="L.Unit.Minutes">{0}분</sys:String>
   <sys:String x:Key="L.Unit.GB">{0}GB</sys:String>
   <sys:String x:Key="L.Audio.PerAppRouting">앱별 라우팅</sys:String>
+  <sys:String x:Key="L.Audio.ConfigurePerAppRouting">앱별 오디오 라우팅 설정</sys:String>
   <sys:String x:Key="L.Audio.ConfigureRouting">설정</sys:String>
   <sys:String x:Key="L.Audio.NoAppsSelected">선택한 앱 없음</sys:String>
   <sys:String x:Key="L.Audio.RoutingSummary">앱 {0}개 · 트랙 {1}개</sys:String>
@@ -501,4 +508,28 @@
   <sys:String x:Key="L.Library.UploadToYouTube">YouTube에 업로드</sys:String>
   <sys:String x:Key="L.Library.UploadToYouTubeHint">브라우저에서 YouTube Studio를 엽니다. 편집한 클립을 먼저 내보낸 다음 Studio에서 파일을 선택하세요.</sys:String>
   <sys:String x:Key="L.Library.YouTubeStudioOpenFailed">YouTube Studio를 열 수 없습니다. 기본 브라우저를 확인하세요.</sys:String>
+
+  <sys:String x:Key="L.Games.Category">Game</sys:String>
+  <sys:String x:Key="L.Games.SelectDetected">감지된 게임 선택</sys:String>
+  <sys:String x:Key="L.Games.Manage">Manage games</sys:String>
+  <sys:String x:Key="L.Games.Running">Running</sys:String>
+  <sys:String x:Key="L.Games.NoRunning">No confirmed games running</sys:String>
+  <sys:String x:Key="L.Games.SavedImmediately">Game rules save immediately. Excluding removes a game from Captail; files stay on disk.</sys:String>
+  <sys:String x:Key="L.Games.AddExe">Add .exe…</sys:String>
+  <sys:String x:Key="L.Games.Refresh">Refresh</sys:String>
+  <sys:String x:Key="L.Games.Search">Search games or executable paths</sys:String>
+  <sys:String x:Key="L.Games.Confirm">Add game</sys:String>
+  <sys:String x:Key="L.Games.NotGame">Not a game</sys:String>
+  <sys:String x:Key="L.Games.Exclude">Remove / exclude</sys:String>
+  <sys:String x:Key="L.Games.Reset">Reset rule</sys:String>
+  <sys:String x:Key="L.Games.SaveFailed">Could not save game rule. Check access to Captail settings.</sys:String>
+  <sys:String x:Key="L.Games.Game">Game</sys:String>
+  <sys:String x:Key="L.Games.NonGame">Non-game / excluded</sys:String>
+  <sys:String x:Key="L.Games.Unknown">Unknown / needs confirmation</sys:String>
+  <sys:String x:Key="L.Games.Missing">Executable missing</sys:String>
+  <sys:String x:Key="L.Games.Installed">Not running</sys:String>
+  <sys:String x:Key="L.Games.CandidateTitle">Potential game — recording is off</sys:String>
+  <sys:String x:Key="L.Games.ListConfirmed">확인된 게임</sys:String>
+  <sys:String x:Key="L.Games.ListCandidates">후보</sys:String>
+  <sys:String x:Key="L.Games.ListExcluded">제외</sys:String>
 </ResourceDictionary>

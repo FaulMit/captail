@@ -42,6 +42,8 @@ overlay notifications, and recording indicator.
   retains fixed choices and shows the current custom duration when none matches.
 - Main replay/recording selector applies immediately and shows only controls
   relevant to the selected mode.
+- In Per-app routing mode, the dashboard opens the routing dialog directly.
+  Done applies the audio routes, and Cancel discards the edits.
 - Every localization key exists in all dictionaries with matching placeholders.
 - Public repository UI copy is authored in English, then localized.
 - Accent changes use shared dynamic resources, not isolated hard-coded colors.

@@ -104,7 +104,7 @@ internal sealed class DiskReplayBuffer : IDisposable
         }
     }
 
-    internal (Task<string> Completion, Task SnapshotReady) BeginSave(
+    internal (Task<string> Completion, Func<double> GetSnapshotEnd) BeginSave(
         Func<bool> split, CancellationToken cancellationToken, string? operationId = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -141,7 +141,8 @@ internal sealed class DiskReplayBuffer : IDisposable
             throw;
         }
         // Task.Run also prevents callers with a WPF synchronization context from blocking remuxing.
-        return (Task.Run(() => SaveAsync(snapshot, cancellationToken)), snapshot.Task);
+        // A successful save has a non-empty snapshot. Advance only through its last segment.
+        return (Task.Run(() => SaveAsync(snapshot, cancellationToken)), () => snapshot.Task.Result[^1].End);
     }
 
     private async Task<string> SaveAsync(TaskCompletionSource<Segment[]> snapshot, CancellationToken cancellationToken)
@@ -232,12 +233,13 @@ internal sealed class DiskReplayBuffer : IDisposable
         }
     }
 
-    internal void AdvanceWindow()
+    internal void AdvanceWindow(double snapshotEnd)
     {
         lock (_gate)
         {
-            _windowStart = _currentStart;
-            ClearWindowLocked();
+            _windowStart = Math.Max(_windowStart, snapshotEnd);
+            while (_segments.Count > 0 && _segments[0].End <= _windowStart)
+                RemoveFirstLocked();
         }
     }
 

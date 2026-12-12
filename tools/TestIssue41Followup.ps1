@@ -47,10 +47,10 @@ Assert-Contains $config 'public bool Enabled \{ get; set; \} = true;' `
     "Per-app routes need a persistent enabled state."
 Assert-Contains $engine 'Where\(route => route\.Enabled\)' `
     "Disabled per-app routes must not reach process audio capture."
-Assert-Contains $settingsXaml 'x:Name="PerAppAudioSourcePanel"' `
-    "Main screen needs per-app source chips."
-Assert-Contains $settingsCode 'PerAppAudioSource_Click' `
-    "Per-app source chips must toggle their capture source."
+Assert-Contains $settingsXaml 'x:Name="DashboardAudioRoutingButton"[\s\S]{0,450}Click="DashboardAudioRouting_Click"' `
+    "Main screen needs a direct button to configure per-app routing."
+Assert-NotContains $settingsXaml 'PerAppAudioSourceItems|PerAppAudioSourcePanel' `
+    "Main screen must keep process routes inside the routing dialog."
 Assert-Contains $settingsXaml 'L\.Help\.ApplicationAudio' `
     "Per-app audio settings need contextual help."
 

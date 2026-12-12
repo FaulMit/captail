@@ -15,7 +15,9 @@ capabilities, output lifecycle, recovery, and capture notifications.
   gate with manual starts. Disabled background launches do not show consent UI.
 - `SingleThreadTaskScheduler` isolates OBS graph mutations.
 - `ObsReplayEngine` builds one graph from normalized `Config`.
-- Desktop mode uses monitor capture plus automatic game detection/fallback.
+- Desktop mode captures the selected monitor. By default it also creates an
+  automatic Game Capture source and falls back to monitor capture when needed.
+  Disabling Auto Game Capture keeps the Desktop graph on monitor capture.
 - Windows 10 desktop capture explicitly uses DXGI Desktop Duplication, including
   monitor rebinds and recovery. OBS Auto can select WGC and show a yellow border.
   Windows 11 (build 22000+) prefers WGC only when Borderless API support exists
@@ -23,14 +25,16 @@ capabilities, output lifecycle, recovery, and capture notifications.
   access, exceptions, and timeouts force DXGI rather than OBS Auto. The permission
   result is cached for the process lifetime; restart after changing permissions.
 - Game mode uses OBS Game Capture directly.
-- Both modes select an explicit foreground game window with executable matching.
-  Known utility processes and unknown desktop UI window classes are rejected.
-  The game catalog, common game-engine window classes, game-library paths, or
-  fullscreen native windows identify candidates. Unknown games remain eligible;
-  this is a heuristic, not an exhaustive game-only classification. Focus loss
-  clears the native target; another foreground game replaces it. Window-title
-  changes alone do not reset an existing hook. GameOnly validates foreground
-  identity before resuming replay; Auto returns to desktop when focus changes.
+- Game Capture and Desktop with Auto Game Capture enabled use
+  `GameDetectionService` and an exact-path `GameClassifier` to
+  select confirmed game windows. User rules override installation evidence;
+  GameConfigStore supplies candidates, and BAM supplies historical activity only.
+  Fullscreen and graphics/window classes alone never confirm a game. OBS uses
+  `capture_mode=window` and executable matching. Alt+Tab retains the current live
+  game; foreground confirmed games replace it. PID, creation time, HWND and path
+  validate retained targets. Exit/exclusion clears the target or chooses another
+  confirmed live game. Title-only changes preserve the existing hook.
+  See `GAME_DETECTION.md` for discovery, persistence, and validation.
 - Replay mode keeps a rolling buffer and saves snapshots on demand.
 - `DiskReplayBufferEnabled` switches replay storage from OBS RAM to split
   `ffmpeg_muxer` segments. Continuous recording ignores this preference.
@@ -69,9 +73,9 @@ capabilities, output lifecycle, recovery, and capture notifications.
   Split callbacks only capture file ownership. Saving leases closed segments,
   waits for the native writer to close them, and stream-copies every track with
   bundled FFmpeg. A keyframe-aligned clip can include one extra GOP.
-- Snapshot readiness is explicit for disk replay; increasing file bytes must
-  never trigger an early replay reset. Reset advances the retained window
-  without stopping capture. Game idle restart assigns a fresh initial path.
+- Advance the replay window only after the save completes successfully. Disk
+  replay advances through the saved snapshot and retains newer segments without
+  stopping capture. Game idle restart assigns a fresh initial path.
 - Disk save cancellation/output failure releases leases; clean shutdown removes
   owned temporary segments. An exclusive session marker protects live sessions
   while the next start removes abandoned data after a crash.

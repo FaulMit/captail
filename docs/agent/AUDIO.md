@@ -3,16 +3,13 @@
 ## Modes
 
 Simple mixed mode captures device loopback and optional microphone.
-Separate mode uses track 1 for system audio excluding the detected game root,
-track 2 for that game process tree, and track 3 for the enabled microphone.
-Without a microphone, only tracks 1 and 2 are encoded. Without system capture,
-microphone-only capture uses track 1.
-
-Separate mode requires the process-loopback capability and captures across
-output devices. With no detected game it excludes Captail itself and keeps
-track 2 silent. For multiple independent instances of the detected executable,
-the oldest root is used consistently for inclusion and exclusion; other
-instances remain on the system track. PID creation time protects restarts.
+Separate mode records track 1 ("System / Game") from the selected output
+device and track 2 ("Microphone") from the selected input device. Game audio
+stays in the system track, including in Game Capture. With only one source
+enabled, only track 1 is encoded. With neither source, the existing silent
+track is retained. Separate mode does not require process-loopback support or
+game detection. Output routed to another device is not included; use per-app
+routing for application separation across output devices.
 
 The local test build automatically detects a Voicemeeter input session together
 with a live Voicemeeter output process. Separate mode then records original
@@ -34,9 +31,15 @@ video hook through process loopback. This follows games that use a non-default
 Windows output device. If process loopback is unavailable, Captail keeps the
 device-loopback fallback.
 
-Advanced mode maps executable roots to recording tracks. Selected processes,
-currently audible processes, and other processes are presented separately in
-the routing UI. Microphone receives its own configurable track assignment.
+Advanced mode maps executable roots to recording tracks. Microphone and Game
+categories remain pinned below search; audible and other processes scroll below.
+Running and previously routed confirmed games appear only in Game. A newly
+detected game expands the category, while ordinary session updates respect
+manual collapse. Saved game paths identify offline routes. Each game
+has its own track picker and saves through the ordinary application routes.
+The selection checkbox stages detected games; the category has no shared
+track picker. The existing reconciler still owns and deduplicates native
+sources. See `GAME_DETECTION.md`.
 
 AAC uses fragmented MP4; Opus uses MKV. Current format capability model allows
 up to six tracks for both.
@@ -62,8 +65,8 @@ up to six tracks for both.
 - Process restarts should reconnect without rebuilding unrelated capture state.
 - Track names describe actual sources and remain short enough for containers.
 - Track count follows highest assigned application/microphone track, up to six.
-- Unsupported Windows/source states fall back to an explicit unavailable state,
-  never silent mixed capture.
+- Unsupported Windows/source states disable advanced routing explicitly;
+  simple mixed and separate device capture remain available.
 
 ## Validation
 
@@ -72,6 +75,13 @@ up to six tracks for both.
 .\tools\TestIssue41Followup.ps1
 dotnet build .\Captail.sln -c Release --no-restore
 ```
+
+Run the foundation suite with `dotnet run --project tools/ProcessAudioFoundationQa -c Release`.
+For two-track native recording QA, append `-- --two-track-capture=<output-directory>`.
+This records AAC and Opus in Desktop and Game Capture, checks track metadata,
+plays a low-level test tone, and checks that system audio is present while the
+muted microphone track remains silent. Physical microphone input and real-game
+video hook recognition still need manual validation.
 
 For native routing changes, also run `tools/ProcessAudioFoundationQa` and the
 appropriate `--qa-advanced-audio` recording case described in its README.

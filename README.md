@@ -30,17 +30,16 @@
 Captail is a focused alternative to NVIDIA ShadowPlay Instant Replay. It can keep the latest seconds or minutes in a rolling buffer or write a continuous recording until you stop it. No scenes, streaming setup, account, cloud upload, analytics, or telemetry.
 
 > [!WARNING]
-> Captail `v0.3.0` is an early public preview. Recording works, but bugs and hardware-specific problems are expected. NVIDIA RTX 40 and RTX 50 series are tested; other GPUs need broader public testing.
+> Captail `v0.3.1` is an early public preview. Recording works, but bugs and hardware-specific problems are expected. NVIDIA RTX 40 and RTX 50 series are tested; other GPUs need broader public testing.
 
-## What's new in Captail 0.3.0?
+## What's new in Captail 0.3.1?
 
-- Save recording presets and reveal advanced encoder settings when needed.
-- Open the quick sidebar with `Ctrl+Shift+F11` to control capture and switch presets.
-- Take instant screenshots independently of replay recording, or use an optional disk replay buffer.
-- Keep editing after a trim, with localized audio-track labels and a Bulgarian interface option.
-- Benefit from improved display-change recovery, borderless-capture fallback, and Voicemeeter Separate tracks routing.
+- Detect games from Steam, Epic Games, and GOG, and manage which executables Captail treats as games.
+- Give each game its own audio track through per-app routing.
+- Retry a failed replay save with the footage still in the buffer.
+- Maximize the clip editor and show the capture-status indicator on a second monitor.
 
-Long disk-buffer saves on slow drives remain a known limitation. See the [release notes](CHANGELOG.md#030---2026-11-05) for details.
+See the [release notes](CHANGELOG.md#031---2026-12-12) for the change to simple Separate tracks mode.
 
 ## Is Captail for me?
 
@@ -50,7 +49,7 @@ It is a good fit if you want:
 
 - one hotkey to save recent gameplay;
 - an optional continuous recording mode without replay-buffer limits;
-- desktop capture that automatically switches to a fullscreen game;
+- desktop capture with an optional switch to direct game capture;
 - a game-only mode that never records the desktop;
 - real high-frame-rate capture for slow motion;
 - system/game and microphone audio, mixed or separated;
@@ -126,10 +125,10 @@ If similarly sized monitors are hard to distinguish, open Video settings and sel
 
 | Mode | When no game is detected | When a fullscreen game appears | Audio source |
 | --- | --- | --- | --- |
-| **Desktop** | Records the selected monitor | Uses direct Game Capture when usable; otherwise keeps desktop video active while recognizing supported fullscreen games | Selected Windows output device |
+| **Desktop** | Records the selected monitor | Switches to direct Game Capture when available and **Auto Game Capture** is enabled | Selected Windows output device |
 | **Game Capture** | Keeps a lightweight game detector ready while the replay buffer sleeps | Wakes the replay buffer and captures the detected game directly | Detected game audio |
 
-Use **Desktop** when you want continuous coverage; use **Game Capture** when privacy and low idle resource use outside games matter more. In Game Capture mode, Captail wakes the replay buffer only after a plausible game appears. When a fullscreen game cannot be hooked, Desktop mode favors uninterrupted video over pretending direct Game Capture is working.
+Use **Desktop** when you want continuous coverage; use **Game Capture** when privacy and low idle resource use outside games matter more. In Game Capture mode, Captail wakes the replay buffer only after a plausible game appears. **Auto Game Capture** is on by default. Turn it off under **Video → Source** to keep recording the selected monitor throughout.
 
 ## What happens when capture breaks?
 
