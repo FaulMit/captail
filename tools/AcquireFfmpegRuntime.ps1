@@ -92,7 +92,8 @@ try {
         throw "FFmpeg archive SHA-256 mismatch. Expected $expectedArchiveSha256; found $actualHash."
     }
 
-    Expand-Archive -LiteralPath $archive -DestinationPath $extract
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($archive, $extract)
     $ffmpeg = Get-ChildItem -LiteralPath $extract -Filter ffmpeg.exe -Recurse |
         Select-Object -First 1
     if (-not $ffmpeg) {

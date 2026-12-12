@@ -196,8 +196,8 @@ internal static class CaptureInterop
 
             var title = new StringBuilder(1025);
             var windowClass = new StringBuilder(256);
-            GetWindowText(window, title, title.Capacity);
-            GetClassName(window, windowClass, windowClass.Capacity);
+            int titleLength = GetWindowText(window, title, title.Capacity);
+            int classLength = GetClassName(window, windowClass, windowClass.Capacity);
             if (GetWindowThreadProcessId(window, out uint currentId) == 0 || currentId != processId)
                 return new ForegroundAppInfo("", "", false);
             return new ForegroundAppInfo(
@@ -206,8 +206,8 @@ internal static class CaptureInterop
                 CoversMonitor(window))
             {
                 Window = window,
-                Title = title.ToString(),
-                WindowClass = windowClass.ToString(),
+                Title = titleLength > 0 ? title.ToString() : "",
+                WindowClass = classLength > 0 ? windowClass.ToString() : "",
                 ProcessId = processId,
                 CreationTime = unchecked((long)(((ulong)creation.HighDateTime << 32) | creation.LowDateTime)),
             };

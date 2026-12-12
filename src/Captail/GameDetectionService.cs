@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Management;
 using Captail.Interop;
@@ -7,6 +8,8 @@ namespace Captail;
 internal sealed record RunningGame(ProcessIdentity Identity, string Path, string Name, DateTimeOffset Started);
 
 /// <summary>One application-owned observer, independent of recording and audio sessions.</summary>
+[SuppressMessage("Usage", "CA2216:Disposable types should declare finalizer",
+    Justification = "UnhookWinEvent must run on the installing WPF thread, where Dispose is called.")]
 internal sealed class GameDetectionService : IDisposable
 {
     internal static GameDetectionService Shared { get; } = new(new GameClassifier(

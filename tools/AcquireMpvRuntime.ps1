@@ -75,7 +75,8 @@ try {
         throw "mpv archive SHA-256 mismatch. Expected $expectedArchiveSha256; found $actualHash."
     }
 
-    Expand-Archive -LiteralPath $archive -DestinationPath $extract
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($archive, $extract)
     $libmpv = Get-ChildItem -LiteralPath $extract -Filter libmpv-2.dll -Recurse |
         Select-Object -First 1
     if (-not $libmpv) {
