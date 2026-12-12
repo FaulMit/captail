@@ -4,6 +4,32 @@ All notable user-facing changes are documented here.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-12
+
+### Added
+
+- **Game detection and management.** Captail recognizes installed games from Steam, Epic Games, and GOG. Add a standalone game's executable or exclude an app from detection in Manage games.
+- **Per-game audio tracks.** Assign detected games to individual tracks in per-app routing. Saved assignments stay visible after a game exits.
+- **Capture controls.** Choose whether desktop capture switches to direct game capture, and place the capture-status indicator on a second monitor.
+
+### Improved
+
+- **Player window.** Maximize the editor and switch between fullscreen playback and the previous window size.
+- **Game capture.** Keep capturing a running game when switching to another window. Open per-app routing directly from the dashboard.
+
+### Fixed
+
+- Failed replay saves keep the buffered footage in RAM and on disk so you can retry. Successful disk saves retain footage recorded while the file was being assembled.
+- The player's Help and Video Settings menus close when you switch to another window.
+
+### Upgrade notes
+
+- Simple Separate tracks now records system audio and microphone on two tracks. Use per-app routing to give a game its own track.
+
+### Known limitations
+
+- Saving a long disk-buffer replay to a slow drive can still take time.
+
 ## [0.3.0] - 2026-11-05
 
 ### Added

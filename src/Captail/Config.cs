@@ -37,6 +37,7 @@ public sealed class Config
     public bool ReplayEnabled { get; set; } = false;
     public bool WarnWhenGameStartsWithReplayOff { get; set; } = true;
     public bool ShowRecordingIndicator { get; set; } = true;
+    public bool RecordingIndicatorOnSecondMonitor { get; set; }
     /// <summary>"top-left", "top-right", "bottom-left", or "bottom-right".</summary>
     public string RecordingIndicatorPosition { get; set; } = "top-right";
 
@@ -46,8 +47,9 @@ public sealed class Config
     public int MonitorIndex { get; set; }
     /// <summary>"source", "720p", "1080p", "1440p", or "2160p".</summary>
     public string RecordingResolution { get; set; } = "source";
-    /// <summary>"desktop" (with automatic game detection) or "game".</summary>
+    /// <summary>"desktop" or "game".</summary>
     public string CaptureSource { get; set; } = "desktop";
+    public bool AutoGameCaptureEnabled { get; set; } = true;
 
     public bool CaptureSystemAudio { get; set; } = true;
     public int SystemAudioVolume { get; set; } = 100;
@@ -70,6 +72,8 @@ public sealed class Config
     public string AudioRoutingMode { get; set; } = "simple";
     public List<ProcessAudioRoute> ProcessAudioRoutes { get; set; } = [];
     public int AdvancedMicrophoneTrack { get; set; } = 1;
+    public bool GameAudioRoutingEnabled { get; set; }
+    public int GameAudioTrack { get; set; } = 1;
 
     public string OutputDirectory { get; set; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Captail");
@@ -194,11 +198,13 @@ public sealed class Config
         ReplayEnabled = source.ReplayEnabled;
         WarnWhenGameStartsWithReplayOff = source.WarnWhenGameStartsWithReplayOff;
         ShowRecordingIndicator = source.ShowRecordingIndicator;
+        RecordingIndicatorOnSecondMonitor = source.RecordingIndicatorOnSecondMonitor;
         RecordingIndicatorPosition = source.RecordingIndicatorPosition;
         Codec = source.Codec;
         MonitorIndex = source.MonitorIndex;
         RecordingResolution = source.RecordingResolution;
         CaptureSource = source.CaptureSource;
+        AutoGameCaptureEnabled = source.AutoGameCaptureEnabled;
         CaptureSystemAudio = source.CaptureSystemAudio;
         SystemAudioVolume = source.SystemAudioVolume;
         SystemAudioDeviceId = source.SystemAudioDeviceId;
@@ -212,14 +218,11 @@ public sealed class Config
         AudioRoutingMode = source.AudioRoutingMode;
         ProcessAudioRoutes = (source.ProcessAudioRoutes ?? [])
             .Where(route => route is not null)
-            .Select(route => new ProcessAudioRoute
-            {
-                Executable = route.Executable,
-                Track = route.Track,
-                Enabled = route.Enabled,
-            })
+            .Select(route => route.Clone())
             .ToList();
         AdvancedMicrophoneTrack = source.AdvancedMicrophoneTrack;
+        GameAudioRoutingEnabled = source.GameAudioRoutingEnabled;
+        GameAudioTrack = source.GameAudioTrack;
         OutputDirectory = source.OutputDirectory;
         OrganizeReplaysByGame = source.OrganizeReplaysByGame;
         AccentColor = source.AccentColor;
@@ -240,6 +243,8 @@ public sealed class Config
         MonitorIndex == other.MonitorIndex &&
         string.Equals(RecordingResolution, other.RecordingResolution, StringComparison.Ordinal) &&
         string.Equals(CaptureSource, other.CaptureSource, StringComparison.Ordinal) &&
+        (string.Equals(CaptureSource, "game", StringComparison.Ordinal) ||
+         AutoGameCaptureEnabled == other.AutoGameCaptureEnabled) &&
         CaptureSystemAudio == other.CaptureSystemAudio &&
         SystemAudioVolume == other.SystemAudioVolume &&
         string.Equals(SystemAudioDeviceId, other.SystemAudioDeviceId, StringComparison.Ordinal) &&
@@ -252,6 +257,8 @@ public sealed class Config
         SeparateAudioTracks == other.SeparateAudioTracks &&
         string.Equals(AudioRoutingMode, other.AudioRoutingMode, StringComparison.Ordinal) &&
         AdvancedMicrophoneTrack == other.AdvancedMicrophoneTrack &&
+        GameAudioRoutingEnabled == other.GameAudioRoutingEnabled &&
+        GameAudioTrack == other.GameAudioTrack &&
         ProcessAudioRoutesEqual(ProcessAudioRoutes, other.ProcessAudioRoutes);
 
     public void Normalize()
@@ -331,6 +338,7 @@ public sealed class Config
             ? AdvancedMicrophoneTrack
             : 1;
         ProcessAudioRoutes = NormalizeProcessAudioRoutes(ProcessAudioRoutes);
+        GameAudioTrack = Math.Clamp(GameAudioTrack, 1, 6);
         OutputDirectory = NormalizePath(OutputDirectory, allowEmpty: false);
         AccentColor = AllowedText(
             AccentColor,
@@ -359,6 +367,7 @@ public sealed class Config
                     Executable = executable,
                     Track = route.Track,
                     Enabled = route.Enabled,
+                    GameExecutablePath = ProcessAudioRoute.NormalizeGamePath(executable, route.GameExecutablePath),
                 });
         }
         return normalized.Values
@@ -469,4 +478,23 @@ public sealed class ProcessAudioRoute
     public string Executable { get; set; } = "";
     public int Track { get; set; } = 1;
     public bool Enabled { get; set; } = true;
+
+    // UI classification evidence. Capture still matches the executable name.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? GameExecutablePath { get; set; }
+
+    internal ProcessAudioRoute Clone() => new()
+    {
+        Executable = Executable,
+        Track = Track,
+        Enabled = Enabled,
+        GameExecutablePath = GameExecutablePath,
+    };
+
+    internal static string? NormalizeGamePath(string executable, string? value)
+    {
+        string path = GameClassifier.NormalizePath(value);
+        return path.Length > 0 && Config.NormalizeExecutableName(Path.GetFileName(path))
+            .Equals(Config.NormalizeExecutableName(executable), StringComparison.OrdinalIgnoreCase) ? path : null;
+    }
 }

@@ -7,6 +7,8 @@
   <sys:String x:Key="L.Settings">Настройки</sys:String>
   <sys:String x:Key="L.Done">Готово</sys:String>
   <sys:String x:Key="L.Minimize">Свернуть</sys:String>
+  <sys:String x:Key="L.Maximize">Развернуть окно</sys:String>
+  <sys:String x:Key="L.RestoreWindow">Восстановить размер окна</sys:String>
   <sys:String x:Key="L.Close">Закрыть</sys:String>
   <sys:String x:Key="L.Footer.GitHubTip">Открыть Captail на GitHub</sys:String>
   <sys:String x:Key="L.Footer.About">О приложении</sys:String>
@@ -72,6 +74,8 @@
   <sys:String x:Key="L.Help.WarnGameOff">Показывает одно ненавязчивое уведомление, когда игра запущена, а мгновенный повтор выключен. Запись автоматически не включается.</sys:String>
   <sys:String x:Key="L.Replay.RecordingIndicator">Индикатор записи</sys:String>
   <sys:String x:Key="L.Replay.RecordingIndicatorHint">Маленький значок в выбранном углу экрана</sys:String>
+  <sys:String x:Key="L.Replay.IndicatorSecondMonitor">Индикатор на втором мониторе</sys:String>
+  <sys:String x:Key="L.Replay.IndicatorSecondMonitorHint">Если второго монитора нет, индикатор следует за активным окном.</sys:String>
   <sys:String x:Key="L.Replay.IndicatorPosition">Положение индикатора</sys:String>
   <sys:String x:Key="L.Replay.BufferLength">Длина буфера</sys:String>
   <sys:String x:Key="L.Duration.15s">15с</sys:String>
@@ -103,6 +107,8 @@
 
   <sys:String x:Key="L.Video.Source">Источник</sys:String>
   <sys:String x:Key="L.Video.Desktop">Рабочий стол</sys:String>
+  <sys:String x:Key="L.Video.AutoGameCapture">Автоматический захват игр</sys:String>
+  <sys:String x:Key="L.Video.AutoGameCaptureHint">Переключается с выбранного монитора на прямой захват игры, когда он доступен.</sys:String>
   <sys:String x:Key="L.Video.GameSource">Игра · OBS Game Capture</sys:String>
   <sys:String x:Key="L.Video.Game">Игра</sys:String>
   <sys:String x:Key="L.Video.Codec">Кодек</sys:String>
@@ -123,7 +129,7 @@
   <sys:String x:Key="L.Video.DesktopLower">рабочий стол</sys:String>
   <sys:String x:Key="L.Video.GameLower">игра</sys:String>
   <sys:String x:Key="L.Video.SourceShort">исходное</sys:String>
-  <sys:String x:Key="L.Help.VideoSource">«Рабочий стол» записывает выбранный монитор и автоматически переключается на прямой захват при появлении полноэкранной игры. Game Capture ждёт любую полноэкранную игру и никогда не записывает рабочий стол. Буфер работает непрерывно в обоих режимах.</sys:String>
+  <sys:String x:Key="L.Help.VideoSource">«Рабочий стол» записывает выбранный монитор. Источник «Игра» захватывает обнаруженные игры напрямую.</sys:String>
   <sys:String x:Key="L.Help.VideoCodec.Av1">AV1 — самый современный и эффективный. Чище при том же битрейте или меньше файл при том же качестве. Поддержка есть на GeForce RTX 40/50, Radeon RX 7000 и Intel Arc.</sys:String>
   <sys:String x:Key="L.Help.VideoCodec.Hevc">HEVC — почти такой же компактный и поддерживается большим числом современных GPU.</sys:String>
   <sys:String x:Key="L.Help.VideoCodec.H264">H.264 — занимает больше места, зато открывается почти везде.</sys:String>
@@ -143,7 +149,7 @@
   <sys:String x:Key="L.Audio.Separate">Раздельные</sys:String>
   <sys:String x:Key="L.Audio.Codec">Аудиокодек</sys:String>
   <sys:String x:Key="L.Help.MicBoost">Усиливает микрофон до кодирования. Используйте, если даже на 100% голос тихий. Слишком высокое усиление также поднимает шум и может перегружать громкую речь.</sys:String>
-  <sys:String x:Key="L.Help.AudioTracks">Смешанный звук удобнее для обмена. Раздельный режим записывает систему, обнаруженную игру и микрофон на отдельные дорожки. Захватывается звук со всех устройств вывода. Игра исключается из системной дорожки; без обнаруженной игры игровая дорожка остаётся пустой.</sys:String>
+  <sys:String x:Key="L.Help.AudioTracks">Смешанный звук удобнее для обмена. Раздельный режим записывает две дорожки: системный звук вместе с играми с выбранного устройства вывода и выбранный микрофон. Для разделения приложений используйте маршрутизацию по приложениям.</sys:String>
   <sys:String x:Key="L.Help.ApplicationAudio">Выберите приложения, звук которых Captail будет записывать, и назначьте им дорожки. Неотмеченные приложения не записываются. Количество дорожек зависит от выбранного аудиокодека.</sys:String>
   <sys:String x:Key="L.Help.AudioCodec">AAC сохраняется в MP4 и работает почти со всеми плеерами и редакторами. Opus эффективнее на низком битрейте, но использует MKV и может потребовать современный редактор.</sys:String>
 
@@ -346,6 +352,7 @@
   <sys:String x:Key="L.Engine.BufferError">Буфер повтора: {0}</sys:String>
 
   <sys:String x:Key="L.Audio.PerAppRouting">По приложениям</sys:String>
+  <sys:String x:Key="L.Audio.ConfigurePerAppRouting">Настроить звук по приложениям</sys:String>
   <sys:String x:Key="L.Audio.ConfigureRouting">Настроить</sys:String>
   <sys:String x:Key="L.Audio.NoAppsSelected">Приложения не выбраны</sys:String>
   <sys:String x:Key="L.Audio.RoutingSummary">Приложений: {0} · дорожек: {1}</sys:String>
@@ -502,4 +509,28 @@
   <sys:String x:Key="L.Library.UploadToYouTube">Загрузить на YouTube</sys:String>
   <sys:String x:Key="L.Library.UploadToYouTubeHint">Открывает YouTube Studio в браузере. Сначала экспортируйте отредактированный клип, затем выберите файл в Studio.</sys:String>
   <sys:String x:Key="L.Library.YouTubeStudioOpenFailed">Не удалось открыть YouTube Studio. Проверьте браузер по умолчанию.</sys:String>
+
+  <sys:String x:Key="L.Games.Category">Игра</sys:String>
+  <sys:String x:Key="L.Games.SelectDetected">Выбрать обнаруженные игры</sys:String>
+  <sys:String x:Key="L.Games.Manage">Управление играми</sys:String>
+  <sys:String x:Key="L.Games.Running">Запущена</sys:String>
+  <sys:String x:Key="L.Games.NoRunning">Нет запущенных подтверждённых игр</sys:String>
+  <sys:String x:Key="L.Games.SavedImmediately">Правила игр сохраняются сразу. Исключение убирает игру из Captail, файлы остаются на диске.</sys:String>
+  <sys:String x:Key="L.Games.AddExe">Добавить .exe…</sys:String>
+  <sys:String x:Key="L.Games.Refresh">Обновить</sys:String>
+  <sys:String x:Key="L.Games.Search">Поиск игр или путей EXE</sys:String>
+  <sys:String x:Key="L.Games.Confirm">Добавить игру</sys:String>
+  <sys:String x:Key="L.Games.NotGame">Не игра</sys:String>
+  <sys:String x:Key="L.Games.Exclude">Удалить / исключить</sys:String>
+  <sys:String x:Key="L.Games.Reset">Сбросить правило</sys:String>
+  <sys:String x:Key="L.Games.SaveFailed">Не удалось сохранить правило. Проверьте доступ к настройкам Captail.</sys:String>
+  <sys:String x:Key="L.Games.Game">Игра</sys:String>
+  <sys:String x:Key="L.Games.NonGame">Не игра / исключено</sys:String>
+  <sys:String x:Key="L.Games.Unknown">Неизвестно / нужно подтверждение</sys:String>
+  <sys:String x:Key="L.Games.Missing">EXE отсутствует</sys:String>
+  <sys:String x:Key="L.Games.Installed">Не запущена</sys:String>
+  <sys:String x:Key="L.Games.CandidateTitle">Возможная игра — запись выключена</sys:String>
+  <sys:String x:Key="L.Games.ListConfirmed">Подтверждённые</sys:String>
+  <sys:String x:Key="L.Games.ListCandidates">Кандидаты</sys:String>
+  <sys:String x:Key="L.Games.ListExcluded">Исключения</sys:String>
 </ResourceDictionary>

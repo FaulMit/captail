@@ -61,6 +61,7 @@ public sealed class RecordingSettingsSnapshot
     public string Codec { get; set; } = "h264";
     public string RecordingResolution { get; set; } = "source";
     public string CaptureSource { get; set; } = "desktop";
+    public bool AutoGameCaptureEnabled { get; set; } = true;
     public int MonitorIndex { get; set; }
     public bool CaptureSystemAudio { get; set; } = true;
     public int SystemAudioVolume { get; set; } = 100;
@@ -75,6 +76,8 @@ public sealed class RecordingSettingsSnapshot
     public string AudioRoutingMode { get; set; } = "simple";
     public List<ProcessAudioRoute> ProcessAudioRoutes { get; set; } = [];
     public int AdvancedMicrophoneTrack { get; set; } = 1;
+    public bool GameAudioRoutingEnabled { get; set; }
+    public int GameAudioTrack { get; set; } = 1;
 
     public static RecordingSettingsSnapshot Capture(Config config) => new()
     {
@@ -88,6 +91,7 @@ public sealed class RecordingSettingsSnapshot
         Codec = config.Codec,
         RecordingResolution = config.RecordingResolution,
         CaptureSource = config.CaptureSource,
+        AutoGameCaptureEnabled = config.AutoGameCaptureEnabled,
         MonitorIndex = config.MonitorIndex,
         CaptureSystemAudio = config.CaptureSystemAudio,
         SystemAudioVolume = config.SystemAudioVolume,
@@ -102,6 +106,8 @@ public sealed class RecordingSettingsSnapshot
         AudioRoutingMode = config.AudioRoutingMode,
         ProcessAudioRoutes = CloneRoutes(config.ProcessAudioRoutes),
         AdvancedMicrophoneTrack = config.AdvancedMicrophoneTrack,
+        GameAudioRoutingEnabled = config.GameAudioRoutingEnabled,
+        GameAudioTrack = config.GameAudioTrack,
     };
 
     public void ApplyTo(Config config)
@@ -116,6 +122,7 @@ public sealed class RecordingSettingsSnapshot
         config.Codec = Codec;
         config.RecordingResolution = RecordingResolution;
         config.CaptureSource = CaptureSource;
+        config.AutoGameCaptureEnabled = AutoGameCaptureEnabled;
         config.MonitorIndex = MonitorIndex;
         config.CaptureSystemAudio = CaptureSystemAudio;
         config.SystemAudioVolume = SystemAudioVolume;
@@ -130,6 +137,8 @@ public sealed class RecordingSettingsSnapshot
         config.AudioRoutingMode = AudioRoutingMode;
         config.ProcessAudioRoutes = CloneRoutes(ProcessAudioRoutes);
         config.AdvancedMicrophoneTrack = AdvancedMicrophoneTrack;
+        config.GameAudioRoutingEnabled = GameAudioRoutingEnabled;
+        config.GameAudioTrack = GameAudioTrack;
     }
 
     public RecordingSettingsSnapshot Clone()
@@ -143,8 +152,5 @@ public sealed class RecordingSettingsSnapshot
         string.Equals(JsonSerializer.Serialize(this), JsonSerializer.Serialize(Capture(config)), StringComparison.Ordinal);
 
     private static List<ProcessAudioRoute> CloneRoutes(IEnumerable<ProcessAudioRoute>? routes) =>
-        (routes ?? []).Where(route => route is not null).Select(route => new ProcessAudioRoute
-        {
-            Executable = route.Executable, Track = route.Track, Enabled = route.Enabled,
-        }).ToList();
+        (routes ?? []).Where(route => route is not null).Select(route => route.Clone()).ToList();
 }

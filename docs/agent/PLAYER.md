@@ -25,9 +25,6 @@ audio-track selection, timeline/waveforms, and stream-copy trim.
 ## Invariants
 
 - Switching clips drains old player events before loading the next file.
-- Create, initialize, and destroy libmpv on the same dedicated MTA worker.
-  Native media initialization must not alter WPF's STA COM lifetime; repeated
-  multi-track editor sessions previously ended with an `ITfThreadMgr` exception.
 - Preview plays every selected audio track simultaneously.
 - Track toggles update playback without losing the source file.
 - AV1 clips that fall back to software during initial decoding retry hardware
@@ -61,9 +58,6 @@ Use `--qa-replay-player`, `--qa-replay-navigation`, `--qa-audio-mix`,
 `--qa-trim-overwrite` also checks that the modal player stays open after copy
 and overwrite, resumes playback, and supports a second save, with and without
 audio merging. Use a fixture with two audio tracks for this check.
-Run `./tools/TestPlayerSavePersistence.ps1 -ClipPath <multi-track-clip>` to repeat
-the full test in fresh processes and check clean process exit as well as the
-individual save assertions. The clip must be at least eight seconds long.
 
 Use `tools/PlayerSyncQa` with a real replay and the target libmpv runtime for
 native audio/video synchronization checks after forward/backward seeks.

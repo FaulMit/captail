@@ -141,6 +141,7 @@ public partial class ClipEditorWindow : Window
         _volumePersistTimer.Tick += (_, _) => PersistPlaybackVolumeNow();
         Loaded += async (_, _) => await LoadEditorAsync();
         SourceInitialized += Window_SourceInitialized;
+        Deactivated += (_, _) => CloseEditorPopups();
         StateChanged += (_, _) => ClosePopupsWhenHidden();
         IsVisibleChanged += (_, _) => ClosePopupsWhenHidden();
         Closed += (_, _) =>
@@ -635,7 +636,7 @@ public partial class ClipEditorWindow : Window
         PreviewRow.Height = new GridLength(1, GridUnitType.Star);
         UpdateAudioTrackViewport();
 
-        if (!adjustWindow)
+        if (!adjustWindow || WindowState != WindowState.Normal)
             return;
         int visibleAudioTracks = Math.Clamp(
             AudioTracks.Count,
@@ -2516,12 +2517,16 @@ public partial class ClipEditorWindow : Window
 
         HidePlaybackSpeedFeedback(immediate: true);
 
-        _restoreBounds = new Rect(Left, Top, ActualWidth, ActualHeight);
         _restoreWindowState = WindowState;
+        _restoreBounds = _restoreWindowState == WindowState.Maximized
+            ? RestoreBounds
+            : new Rect(Left, Top, ActualWidth, ActualHeight);
         _restoreTopmost = Topmost;
         _restoreResizeMode = ResizeMode;
         _isFullscreen = true;
 
+        Rect monitor = CurrentMonitorBounds();
+        NativeRect monitorPixels = CurrentMonitorPixelBounds();
         WindowState = WindowState.Normal;
         nint handle = new WindowInteropHelper(this).Handle;
         _restoreWindowStyle = GetWindowLongPtrW(handle, GwlStyle);
@@ -2539,14 +2544,12 @@ public partial class ClipEditorWindow : Window
             0,
             0,
             SwpNoMove | SwpNoSize | SwpNoZOrder | SwpFrameChanged);
-        Rect monitor = CurrentMonitorBounds();
         WindowStartupLocation = WindowStartupLocation.Manual;
         Left = monitor.Left;
         Top = monitor.Top;
         Width = monitor.Width;
         Height = monitor.Height;
         Topmost = true;
-        NativeRect monitorPixels = CurrentMonitorPixelBounds();
         SetWindowPos(
             handle,
             -1,
@@ -2707,9 +2710,7 @@ public partial class ClipEditorWindow : Window
     private NativeRect CurrentMonitorPixelBounds()
     {
         nint window = new WindowInteropHelper(this).Handle;
-        nint monitor = MonitorFromWindow(window, 2);
-        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
-        return monitor != 0 && GetMonitorInfoW(monitor, ref info)
+        return TryGetWindowMonitorInfo(window, out MonitorInfo info)
             ? info.Monitor
             : new NativeRect
             {
@@ -2724,9 +2725,7 @@ public partial class ClipEditorWindow : Window
     private Rect CurrentMonitorArea(bool useWorkArea)
     {
         nint window = new WindowInteropHelper(this).Handle;
-        nint monitor = MonitorFromWindow(window, 2);
-        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
-        if (monitor == 0 || !GetMonitorInfoW(monitor, ref info))
+        if (!TryGetWindowMonitorInfo(window, out MonitorInfo info))
             return SystemParameters.WorkArea;
 
         Matrix fromDevice = PresentationSource.FromVisual(this)?
@@ -2735,6 +2734,13 @@ public partial class ClipEditorWindow : Window
         Point topLeft = fromDevice.Transform(new Point(area.Left, area.Top));
         Point bottomRight = fromDevice.Transform(new Point(area.Right, area.Bottom));
         return new Rect(topLeft, bottomRight);
+    }
+
+    private static bool TryGetWindowMonitorInfo(nint window, out MonitorInfo info)
+    {
+        nint monitor = MonitorFromWindow(window, 2);
+        info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        return monitor != 0 && GetMonitorInfoW(monitor, ref info);
     }
 
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -3063,6 +3069,11 @@ public partial class ClipEditorWindow : Window
         }
     }
 
+    private void ToggleMaximized_Click(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized
+            ? WindowState.Normal
+            : WindowState.Maximized;
+
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
     private void Window_SourceInitialized(object? sender, EventArgs e)
@@ -3082,7 +3093,20 @@ public partial class ClipEditorWindow : Window
         nint lParam,
         ref bool handled)
     {
-        if (message == WmEnterSizeMove)
+        if (message == WmGetMinMaxInfo && !_isFullscreen &&
+            TryGetWindowMonitorInfo(window, out MonitorInfo monitor))
+        {
+            // WindowChrome extends the client area across the standard maximized frame.
+            // Fit the whole editor inside the monitor's work area.
+            var limits = Marshal.PtrToStructure<NativeMinMaxInfo>(lParam);
+            limits.MaxPosition.X = monitor.WorkArea.Left - monitor.Monitor.Left;
+            limits.MaxPosition.Y = monitor.WorkArea.Top - monitor.Monitor.Top;
+            limits.MaxSize.X = monitor.WorkArea.Right - monitor.WorkArea.Left;
+            limits.MaxSize.Y = monitor.WorkArea.Bottom - monitor.WorkArea.Top;
+            Marshal.StructureToPtr(limits, lParam, fDeleteOld: false);
+            handled = true;
+        }
+        else if (message == WmEnterSizeMove)
             BeginInteractiveResize();
         else if (message == WmExitSizeMove)
             EndInteractiveResize();
@@ -3406,6 +3430,16 @@ public partial class ClipEditorWindow : Window
         public uint Flags;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeMinMaxInfo
+    {
+        public NativePoint Reserved;
+        public NativePoint MaxSize;
+        public NativePoint MaxPosition;
+        public NativePoint MinTrackSize;
+        public NativePoint MaxTrackSize;
+    }
+
     [DllImport("user32.dll")]
     private static extern bool GetCursorPos(out NativePoint point);
 
@@ -3423,6 +3457,7 @@ public partial class ClipEditorWindow : Window
     private const uint SwpFrameChanged = 0x0020;
     private const uint SwpShowWindow = 0x0040;
     private const int DwmwaWindowCornerPreference = 33;
+    private const int WmGetMinMaxInfo = 0x0024;
     private const int WmEnterSizeMove = 0x0231;
     private const int WmExitSizeMove = 0x0232;
 

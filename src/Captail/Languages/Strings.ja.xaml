@@ -7,6 +7,8 @@
   <sys:String x:Key="L.Settings">設定</sys:String>
   <sys:String x:Key="L.Done">完了</sys:String>
   <sys:String x:Key="L.Minimize">最小化する</sys:String>
+  <sys:String x:Key="L.Maximize">ウィンドウを最大化</sys:String>
+  <sys:String x:Key="L.RestoreWindow">ウィンドウを元のサイズに戻す</sys:String>
   <sys:String x:Key="L.Close">閉じる</sys:String>
   <sys:String x:Key="L.Footer.GitHubTip">GitHub で Captail を開く</sys:String>
   <sys:String x:Key="L.Footer.About">情報</sys:String>
@@ -72,6 +74,8 @@
   <sys:String x:Key="L.Help.WarnGameOff">インスタントリプレイが無効な状態でゲームを検出すると、通知を一度だけ表示します。録画は自動で有効になりません。</sys:String>
   <sys:String x:Key="L.Replay.RecordingIndicator">録画インジケーター</sys:String>
   <sys:String x:Key="L.Replay.RecordingIndicatorHint">選択した画面隅にある小さなステータス アイコン</sys:String>
+  <sys:String x:Key="L.Replay.IndicatorSecondMonitor">インジケーターを第2モニターに表示</sys:String>
+  <sys:String x:Key="L.Replay.IndicatorSecondMonitorHint">モニターが1台の場合は、アクティブウィンドウに合わせて表示します。</sys:String>
   <sys:String x:Key="L.Replay.IndicatorPosition">インジケーターの位置</sys:String>
   <sys:String x:Key="L.Replay.BufferLength">バッファ長</sys:String>
   <sys:String x:Key="L.Duration.15s">15秒</sys:String>
@@ -103,6 +107,8 @@
 
   <sys:String x:Key="L.Video.Source">ソース</sys:String>
   <sys:String x:Key="L.Video.Desktop">デスクトップ</sys:String>
+  <sys:String x:Key="L.Video.AutoGameCapture">自動ゲームキャプチャ</sys:String>
+  <sys:String x:Key="L.Video.AutoGameCaptureHint">直接キャプチャが利用できる場合、選択したモニターからゲームのキャプチャに切り替えます。</sys:String>
   <sys:String x:Key="L.Video.GameSource">ゲーム・OBSゲームキャプチャ</sys:String>
   <sys:String x:Key="L.Video.Game">ゲーム</sys:String>
   <sys:String x:Key="L.Video.Codec">コーデック</sys:String>
@@ -123,7 +129,7 @@
   <sys:String x:Key="L.Video.DesktopLower">デスクトップ</sys:String>
   <sys:String x:Key="L.Video.GameLower">ゲーム</sys:String>
   <sys:String x:Key="L.Video.SourceShort">ソース</sys:String>
-  <sys:String x:Key="L.Help.VideoSource">デスクトップは選択したモニターを記録し、全画面ゲームが表示されると直接ゲーム キャプチャに自動的に切り替わります。ゲーム キャプチャは全画面ゲームを待機し、デスクトップを記録しません。リプレイ バッファは両方のモードでアクティブのままです。</sys:String>
+  <sys:String x:Key="L.Help.VideoSource">デスクトップは選択したモニターを録画します。ゲームキャプチャは検出されたゲームを直接録画します。</sys:String>
   <sys:String x:Key="L.Help.VideoCodec.Av1">AV1 — 最新かつ最も効率的なコーデックです。同じビットレートならより鮮明に、同じ品質ならファイルを小さくできます。GeForce RTX 40/50、Radeon RX 7000、Intel Arc がハードウェア対応しています。</sys:String>
   <sys:String x:Key="L.Help.VideoCodec.Hevc">HEVC — AV1 に近い圧縮効率を持ち、より多くの最新 GPU で利用できます。</sys:String>
   <sys:String x:Key="L.Help.VideoCodec.H264">H.264 — ファイルは大きくなりますが、ほぼすべてのプレーヤーや編集ソフトで開けます。</sys:String>
@@ -143,7 +149,7 @@
   <sys:String x:Key="L.Audio.Separate">別々のトラック</sys:String>
   <sys:String x:Key="L.Audio.Codec">オーディオコーデック</sys:String>
   <sys:String x:Key="L.Help.MicBoost">エンコード前にマイクゲインを上げます。音量を 100% にしても静かなときに使用してください。ブーストが多すぎるとノイズが発生し、大音量の音声が歪む可能性があります。</sys:String>
-  <sys:String x:Key="L.Help.AudioTracks">ミックス音声は共有に便利です。分離モードは、すべての出力デバイスからシステム音、検出したゲーム音、マイク音を個別のトラックに録音します。ゲーム音はシステムトラックに含まれません。ゲームが未検出の場合、ゲームトラックは無音です。</sys:String>
+  <sys:String x:Key="L.Help.AudioTracks">ミックス音声は共有に便利です。分離モードでは、選択した出力デバイスのゲームを含むシステム音声と、選択したマイクを2つのトラックに録音します。アプリを分けるにはアプリ別ルーティングを使用してください。</sys:String>
   <sys:String x:Key="L.Help.ApplicationAudio">Captail で録音するアプリを選び、それぞれにトラックを割り当てます。未選択のアプリは録音されません。利用できるトラック数は選択した音声コーデックによって変わります。</sys:String>
   <sys:String x:Key="L.Help.AudioCodec">AAC は MP4 として保存され、ほぼすべてのプレーヤーやエディターで動作します。 Opus は効率的で、低ビットレートでも優れたサウンドを実現しますが、MKV を使用するため、最新のエディタが必要になる場合があります。</sys:String>
 
@@ -383,6 +389,7 @@
   <sys:String x:Key="L.Unit.Minutes">{0}分</sys:String>
   <sys:String x:Key="L.Unit.GB">{0} GB</sys:String>
   <sys:String x:Key="L.Audio.PerAppRouting">アプリ別</sys:String>
+  <sys:String x:Key="L.Audio.ConfigurePerAppRouting">アプリ別の音声ルーティングを設定</sys:String>
   <sys:String x:Key="L.Audio.ConfigureRouting">設定</sys:String>
   <sys:String x:Key="L.Audio.NoAppsSelected">アプリが選択されていません</sys:String>
   <sys:String x:Key="L.Audio.RoutingSummary">{0} アプリ · {1} トラック</sys:String>
@@ -501,4 +508,28 @@
   <sys:String x:Key="L.Library.UploadToYouTube">YouTube にアップロード</sys:String>
   <sys:String x:Key="L.Library.UploadToYouTubeHint">ブラウザーで YouTube Studio を開きます。編集したクリップを先にエクスポートし、Studio でファイルを選択してください。</sys:String>
   <sys:String x:Key="L.Library.YouTubeStudioOpenFailed">YouTube Studio を開けませんでした。既定のブラウザーを確認してください。</sys:String>
+
+  <sys:String x:Key="L.Games.Category">Game</sys:String>
+  <sys:String x:Key="L.Games.SelectDetected">検出したゲームを選択</sys:String>
+  <sys:String x:Key="L.Games.Manage">Manage games</sys:String>
+  <sys:String x:Key="L.Games.Running">Running</sys:String>
+  <sys:String x:Key="L.Games.NoRunning">No confirmed games running</sys:String>
+  <sys:String x:Key="L.Games.SavedImmediately">Game rules save immediately. Excluding removes a game from Captail; files stay on disk.</sys:String>
+  <sys:String x:Key="L.Games.AddExe">Add .exe…</sys:String>
+  <sys:String x:Key="L.Games.Refresh">Refresh</sys:String>
+  <sys:String x:Key="L.Games.Search">Search games or executable paths</sys:String>
+  <sys:String x:Key="L.Games.Confirm">Add game</sys:String>
+  <sys:String x:Key="L.Games.NotGame">Not a game</sys:String>
+  <sys:String x:Key="L.Games.Exclude">Remove / exclude</sys:String>
+  <sys:String x:Key="L.Games.Reset">Reset rule</sys:String>
+  <sys:String x:Key="L.Games.SaveFailed">Could not save game rule. Check access to Captail settings.</sys:String>
+  <sys:String x:Key="L.Games.Game">Game</sys:String>
+  <sys:String x:Key="L.Games.NonGame">Non-game / excluded</sys:String>
+  <sys:String x:Key="L.Games.Unknown">Unknown / needs confirmation</sys:String>
+  <sys:String x:Key="L.Games.Missing">Executable missing</sys:String>
+  <sys:String x:Key="L.Games.Installed">Not running</sys:String>
+  <sys:String x:Key="L.Games.CandidateTitle">Potential game — recording is off</sys:String>
+  <sys:String x:Key="L.Games.ListConfirmed">確認済みゲーム</sys:String>
+  <sys:String x:Key="L.Games.ListCandidates">候補</sys:String>
+  <sys:String x:Key="L.Games.ListExcluded">除外</sys:String>
 </ResourceDictionary>

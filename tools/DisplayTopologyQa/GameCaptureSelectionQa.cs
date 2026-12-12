@@ -14,62 +14,111 @@ internal static class GameCaptureSelectionQa
 
     internal static void Run()
     {
+        _ = System.Windows.Application.Current ?? new System.Windows.Application
+            { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
+        string rules = Path.Combine(Path.GetTempPath(), "CaptailGameSelection-" + Guid.NewGuid() + ".json");
+        var classifier = new GameClassifier(rules);
+        using var detection = new GameDetectionService(classifier);
         foreach (string source in new[] { "game", "desktop" })
         {
-            var foreground = new CaptureInterop.ForegroundAppInfo("ShareX.exe", @"C:\Apps\ShareX.exe", true)
-            {
-                Window = 123, Title = "ShareX", WindowClass = "WindowsForms10.Window.8.app.0.abc",
-            };
+            var unknown = new CaptureInterop.ForegroundAppInfo("UnknownTool.exe", @"C:\Apps\UnknownTool.exe", true)
+                { Window = 123, Title = "Tool", WindowClass = "UnityWndClass" };
+            CaptureInterop.ForegroundAppInfo foreground = unknown;
             var config = new Config
             {
                 CaptureSource = source, FrameRate = 30, RecordingResolution = "720p",
                 CaptureSystemAudio = false, CaptureMicrophone = false,
                 OutputDirectory = Path.Combine(Path.GetTempPath(), "CaptailGameSelectionQa"),
             };
+            if (source == "game")
+                config.AutoGameCaptureEnabled = false;
             Directory.CreateDirectory(config.OutputDirectory);
             using var engine = new ObsReplayEngine(config, true, CaptureInterop.EnumerateMonitors,
-                _ => new DisplayColorState.HdrState(false, false), () => foreground);
+                _ => new DisplayColorState.HdrState(false, false), () => foreground, detection);
             engine.Start();
             nint game = Field<nint>(engine, "_gameVideoSource");
             nint output = Field<nint>(engine, "_output");
             engine.RefreshCaptureState();
             Check(Read(game, "capture_mode") == "window", $"{source}: native OBS uses explicit window selection");
-            Check(Read(game, "window") == "", $"{source}: fullscreen ShareX never becomes native target");
-            Check(engine.ActiveGameExecutable == "" && !engine.IsGameHooked,
-                $"{source}: ShareX never becomes detected game");
-            Check(!engine.IsGameCaptureDetectorActive, $"{source}: GameOnly detector stays dormant for ShareX");
+            Check(Read(game, "window") == "", $"{source}: fullscreen Unity-class unknown never becomes target");
+            Check(engine.ActiveGameExecutable == "" && !engine.IsGameHooked, "Unknown does not become detected game");
 
-            foreground = foreground with
+            var first = new System.Windows.Window { Title = "New: Game #1", Width = 300, Height = 150 };
+            var second = new System.Windows.Window { Title = "Second Game", Width = 300, Height = 150 };
+            first.Show(); second.Show();
+            try
             {
-                Executable = "CaptailQaUnknownGame.exe", Title = "New: Game #1", WindowClass = "UnityWndClass",
-            };
-            engine.RefreshCaptureState();
-            Check(Read(game, "window") == "New#3A Game #221:UnityWndClass:CaptailQaUnknownGame.exe",
-                $"{source}: unknown foreground game reaches native target with OBS escaping");
-            nint settings = obs_source_get_settings(game);
-            try { Check(obs_data_get_int(settings, "priority") == 2, "Native matching requires same executable"); }
-            finally { ObsNative.obs_data_release(settings); }
-
-            // A title that changes every frame must not reset an established hook.
-            foreground = foreground with { Title = "New Game FPS 144" };
-            engine.RefreshCaptureState();
-            Check(Read(game, "window").StartsWith("New#3A Game #221:"), "Same window does not retarget on title changes");
-            foreground = foreground with { Window = 456, Executable = "CaptailQaOtherGame.exe", Title = "Other Game" };
-            engine.RefreshCaptureState();
-            Check(Read(game, "window") == "Other Game:UnityWndClass:CaptailQaOtherGame.exe",
-                "Focus change replaces previous game's native target");
-
-            foreground = foreground with { Executable = "ShareX.exe", WindowClass = "WindowsForms10.Window" };
-            engine.RefreshCaptureState();
-            Check(Read(game, "window") == "", "Alt+Tab to ShareX clears game target");
-            foreground = foreground with { Executable = "UnknownTool.exe", WindowClass = "HwndWrapper[Tool.exe]" };
-            engine.RefreshCaptureState();
-            Check(Read(game, "window") == "", "Unknown fullscreen desktop UI cannot become target");
-            Check(engine.ActiveGameExecutable == "", "No stale game remains after focus loss");
-            Check(Field<nint>(engine, "_gameVideoSource") == game && Field<nint>(engine, "_output") == output,
-                "Target changes preserve OBS source and replay output");
+                foreground = CaptureInterop.WindowApplication(new System.Windows.Interop.WindowInteropHelper(first).Handle);
+                classifier.SetRule(foreground.FullPath, GameClassification.Game);
+                engine.RefreshCaptureState();
+                string expected = ObsReplayEngine.GameCaptureWindowSetting(foreground, classifier);
+                Check(Read(game, "window") == expected && expected.StartsWith("New#3A Game #221:"), "Confirmed game reaches native selector with OBS escaping");
+                nint settings = obs_source_get_settings(game);
+                try { Check(obs_data_get_int(settings, "priority") == 2, "Native matching requires same executable"); }
+                finally { ObsNative.obs_data_release(settings); }
+                foreground = foreground with { Title = "Game FPS 144" };
+                engine.RefreshCaptureState();
+                Check(Read(game, "window") == expected, "Title-only changes preserve hook target");
+                foreground = unknown with { Executable = "Telegram.exe", WindowClass = "Chrome_WidgetWin_1" };
+                engine.RefreshCaptureState();
+                Check(Read(game, "window") == expected, "Alt+Tab to Telegram retains native game target");
+                foreground = CaptureInterop.WindowApplication(new System.Windows.Interop.WindowInteropHelper(second).Handle);
+                engine.RefreshCaptureState();
+                Check(Read(game, "window").StartsWith("Second Game:"), "Foreground confirmed window replaces target");
+                classifier.SetRule(foreground.FullPath, GameClassification.NonGame);
+                engine.RefreshCaptureState();
+                Check(Read(game, "window") == "", "User exclusion clears native target");
+                Check(Field<nint>(engine, "_gameVideoSource") == game && Field<nint>(engine, "_output") == output,
+                    "Target changes preserve OBS source and replay output");
+            }
+            finally { first.Close(); second.Close(); }
         }
+        RunDesktopOnly(detection);
         Console.WriteLine("GAME_SELECTION_NATIVE_QA PASS");
+    }
+
+    private static void RunDesktopOnly(GameDetectionService detection)
+    {
+        string directory = Directory.CreateTempSubdirectory("CaptailDesktopOnlyQa-").FullName;
+        try
+        {
+            foreach (string mode in new[] { "replay", "recording" })
+            {
+                var config = new Config
+                {
+                    CaptureMode = mode, AutoGameCaptureEnabled = false,
+                    FrameRate = 30, RecordingResolution = "720p",
+                    CaptureSystemAudio = false, CaptureMicrophone = false,
+                    OutputDirectory = directory,
+                };
+                var engine = new ObsReplayEngine(config, false, CaptureInterop.EnumerateMonitors,
+                    readForeground: () => throw new InvalidOperationException("Desktop only queried a game target."),
+                    gameDetection: detection);
+                try
+                {
+                    using (engine)
+                    {
+                        engine.Start();
+                        engine.RefreshCaptureState();
+                        nint desktop = Field<nint>(engine, "_desktopVideoOutputSource");
+                        Check(desktop != 0 && Field<nint>(engine, "_videoSource") == desktop &&
+                            Field<nint>(engine, "_gameVideoSource") == 0,
+                            $"{mode}: disabling automatic game capture uses only the monitor source");
+                        Check(SpinWait.SpinUntil(() => engine.IsActive && engine.EncodedFrameCount > 0, 5000),
+                            $"{mode}: Desktop continues encoding with automatic game capture disabled");
+                    }
+                }
+                finally
+                {
+                    if (engine.RecordingPath.Length != 0)
+                        File.Delete(engine.RecordingPath);
+                }
+            }
+        }
+        finally
+        {
+            Directory.Delete(directory);
+        }
     }
 
     private static T Field<T>(object target, string name) =>

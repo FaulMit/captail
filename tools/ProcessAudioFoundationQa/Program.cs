@@ -13,16 +13,22 @@ internal static class Program
     {
         try
         {
+            string? twoTrack = args.FirstOrDefault(arg => arg.StartsWith("--two-track-capture="));
+            if (twoTrack is not null)
+            {
+                TwoTrackCaptureQa.Run(twoTrack["--two-track-capture=".Length..]);
+                return 0;
+            }
             string? legacy = args.FirstOrDefault(arg => arg.StartsWith("--separate-capture-legacy="));
             if (legacy is not null)
             {
-                SeparateCaptureQa.Run(legacy["--separate-capture-legacy=".Length..], legacy: true);
+                TwoTrackCaptureQa.Run(legacy["--separate-capture-legacy=".Length..]);
                 return 0;
             }
             string? capture = args.FirstOrDefault(arg => arg.StartsWith("--separate-capture="));
             if (capture is not null)
             {
-                SeparateCaptureQa.Run(capture["--separate-capture=".Length..]);
+                TwoTrackCaptureQa.Run(capture["--separate-capture=".Length..]);
                 return 0;
             }
             if (args.Contains("--overlay-accent"))
@@ -98,39 +104,28 @@ internal static class Program
 
     private static void ForegroundGameSelection()
     {
-        foreach (string executable in new[] { "ShareX.exe", "SHAREX.EXE", "aseprite.exe", "obs64.exe", "chrome.exe" })
+        string rules = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "CaptailFoundationGames-" + Guid.NewGuid() + ".json");
+        var classifier = new GameClassifier(rules);
+        var unknown = new CaptureInterop.ForegroundAppInfo("NewUnknownGame.exe", @"C:\Games\NewUnknownGame.exe", true)
+            { Window = 123, Title = "New: Game #1", WindowClass = "UnityWndClass" };
+        Equal(false, ObsReplayEngine.ShouldWakeGameCapture(unknown, classifier));
+        Equal("", ObsReplayEngine.GameCaptureWindowSetting(unknown, classifier));
+        foreach (string executable in new[] { "ShareX.exe", "aseprite.exe", "obs64.exe", "chrome.exe", "Telegram.exe" })
         {
-            if (ObsReplayEngine.ShouldWakeGameCapture(new CaptureInterop.ForegroundAppInfo(
-                    executable, @"D:\SteamLibrary\steamapps\common\Tools\" + executable, true)))
-                throw new InvalidOperationException($"Non-game foreground accepted: {executable}");
+            Equal(false, ObsReplayEngine.ShouldWakeGameCapture(unknown with
+                { Executable = executable, FullPath = @"C:\Apps\" + executable }, classifier));
             Equal(false, ObsReplayEngine.ShouldUseAutomaticGameCapture(executable, executable, true));
         }
-        Equal(true, ObsReplayEngine.ShouldWakeGameCapture(new CaptureInterop.ForegroundAppInfo(
-            "NewUnknownGame.exe", @"C:\Games\NewUnknownGame.exe", true)));
-        Equal(true, ObsReplayEngine.ShouldWakeGameCapture(new CaptureInterop.ForegroundAppInfo(
-            "cs2.exe", @"D:\SteamLibrary\steamapps\common\CS2\cs2.exe", false)));
-        Equal(false, ObsReplayEngine.ShouldUseAutomaticGameCapture("cs2.exe", "ShareX.exe", true));
-        Equal(false, ObsReplayEngine.ShouldUseAutomaticGameCapture("cs2.exe", "dota2.exe", true));
-        Equal(true, ObsReplayEngine.ShouldUseAutomaticGameCapture("dota2.exe", "DOTA2.exe", true));
-        var game = new CaptureInterop.ForegroundAppInfo("NewUnknownGame.exe", @"C:\Games\NewUnknownGame.exe", true)
-        {
-            Window = 123, Title = "New: Game #1", WindowClass = "UnityWndClass",
-        };
-        Equal("New#3A Game #221:UnityWndClass:NewUnknownGame.exe", ObsReplayEngine.GameCaptureWindowSetting(game));
-        Equal("", ObsReplayEngine.GameCaptureWindowSetting(game with { Window = 0 }));
-        Equal("", ObsReplayEngine.GameCaptureWindowSetting(game with { Executable = "ShareX.exe" }));
-        foreach (string windowClass in new[] { "WindowsForms10.Window.8.app.0.abc", "HwndWrapper[Tool.exe]", "Chrome_WidgetWin_1", "#32770" })
-        {
-            var tool = game with { Executable = "UnknownTool.exe", WindowClass = windowClass };
-            Equal(false, ObsReplayEngine.ShouldWakeGameCapture(tool));
-            Equal(false, ObsReplayEngine.ShouldUseForegroundGameCapture("UnknownTool.exe", tool, true));
-            Equal("", ObsReplayEngine.GameCaptureWindowSetting(tool));
-        }
-        Equal(true, ObsReplayEngine.ShouldUseForegroundGameCapture(game.Executable, game, true));
-        Equal(false, ObsReplayEngine.ShouldUseForegroundGameCapture("cs2.exe", game, true));
-        Equal(false, ObsReplayEngine.ShouldUseForegroundGameCapture(game.Executable, game, false));
-        Equal(true, ObsReplayEngine.ShouldWakeGameCapture(game with { Executable = "dota2.exe", IsFullscreen = false }));
-        Equal(true, ObsReplayEngine.ShouldWakeGameCapture(game with { IsFullscreen = false }));
+        classifier.SetRule(unknown.FullPath, GameClassification.Game);
+        Equal(true, ObsReplayEngine.ShouldWakeGameCapture(unknown, classifier));
+        Equal(true, ObsReplayEngine.ShouldWakeGameCapture(unknown with { IsFullscreen = false }, classifier));
+        Equal("New#3A Game #221:UnityWndClass:NewUnknownGame.exe", ObsReplayEngine.GameCaptureWindowSetting(unknown, classifier));
+        Equal(true, ObsReplayEngine.ShouldUseForegroundGameCapture(unknown.Executable, unknown, true, classifier));
+        Equal(false, ObsReplayEngine.ShouldUseForegroundGameCapture("cs2.exe", unknown, true, classifier));
+        Equal(false, ObsReplayEngine.ShouldUseForegroundGameCapture(unknown.Executable, unknown, false, classifier));
+        Equal("", ObsReplayEngine.GameCaptureWindowSetting(unknown with { Window = 0 }, classifier));
+        classifier.SetRule(unknown.FullPath, GameClassification.NonGame);
+        Equal(false, ObsReplayEngine.ShouldWakeGameCapture(unknown, classifier));
     }
 
     private static void IndependentSameNameRoots()
@@ -237,7 +232,7 @@ internal static class Program
         Equal(1, reconciler.Reconcile(restarted,
             [target with { Identity = new ProcessIdentity(10, 300) }]).ActiveSources);
         var config = new Config { CaptureSystemAudio = true, SeparateAudioTracks = true };
-        Equal(false, ObsReplayEngine.IsAudioRoutingAvailable(config, AdvancedProcessAudioAvailability.SourceUnavailable));
+        Equal(true, ObsReplayEngine.IsAudioRoutingAvailable(config, AdvancedProcessAudioAvailability.SourceUnavailable));
         config.SeparateAudioTracks = false;
         Equal(true, ObsReplayEngine.IsAudioRoutingAvailable(config, AdvancedProcessAudioAvailability.SourceUnavailable));
     }
@@ -388,13 +383,13 @@ internal static class Program
             track: 1,
             captureEnabled: true);
         item.UpdateSession(process);
-        Equal(2, item.GroupOrder);
-        item.UpdateSession(audio);
         Equal(1, item.GroupOrder);
+        item.UpdateSession(audio);
+        Equal(0, item.GroupOrder);
         item.IsSelected = true;
         Equal(0, item.GroupOrder);
         item.IsSelected = false;
-        Equal(1, item.GroupOrder);
+        Equal(0, item.GroupOrder);
     }
 
     private static void AudioRouteViewRefreshStability()
@@ -653,7 +648,7 @@ internal static class Program
         Equal("simple", config.AudioRoutingMode);
         Equal(0, config.ProcessAudioRoutes.Count);
         Equal(1, config.AdvancedMicrophoneTrack);
-        Equal(3, ObsReplayEngine.AudioTrackCount(config));
+        Equal(2, ObsReplayEngine.AudioTrackCount(config));
 
         config.ProcessAudioRoutes = null!;
         Config copied = config.Clone();
@@ -738,12 +733,12 @@ internal static class Program
         config.CaptureMicrophone = true;
         Equal(1, ObsReplayEngine.AudioTrackCount(config));
         config.SeparateAudioTracks = true;
-        Equal(3, ObsReplayEngine.AudioTrackCount(config));
-        Equal("System", ObsReplayEngine.BuildAudioTrackName(config, 1));
-        Equal("Game", ObsReplayEngine.BuildAudioTrackName(config, 2));
-        Equal("Microphone", ObsReplayEngine.BuildAudioTrackName(config, 3));
-        config.CaptureMicrophone = false;
         Equal(2, ObsReplayEngine.AudioTrackCount(config));
+        Equal("System / Game", ObsReplayEngine.BuildAudioTrackName(config, 1));
+        Equal("Microphone", ObsReplayEngine.BuildAudioTrackName(config, 2));
+        config.CaptureMicrophone = false;
+        Equal(1, ObsReplayEngine.AudioTrackCount(config));
+        Equal("System / Game", ObsReplayEngine.BuildAudioTrackName(config, 1));
         config.CaptureSystemAudio = false;
         config.CaptureMicrophone = true;
         Equal(1, ObsReplayEngine.AudioTrackCount(config));
@@ -780,44 +775,27 @@ internal static class Program
             SeparateAudioTracks = true,
             AudioRoutingMode = "simple",
         };
-        Equal(
-            true,
-            ObsReplayEngine.UsesDetectedGameAudio(
-                config,
-                AdvancedProcessAudioAvailability.Available));
-        Equal(
-            true,
-            ObsReplayEngine.ShouldMonitorProcessAudio(
-                config,
-                AdvancedProcessAudioAvailability.Available));
-        ProcessAudioTarget target = ObsReplayEngine.BuildProcessAudioTargets(
-                config,
-                "peak.exe",
-                AdvancedProcessAudioAvailability.Available)
-            .Single();
-        Equal("peak.exe", target.Executable);
-        Equal(2, target.Track);
+        foreach (string source in new[] { "desktop", "game" })
+        {
+            config.CaptureSource = source;
+            foreach (AdvancedProcessAudioAvailability availability in Enum.GetValues<AdvancedProcessAudioAvailability>())
+            {
+                Equal(false, ObsReplayEngine.UsesDetectedGameAudio(config, availability));
+                Equal(false, ObsReplayEngine.ShouldMonitorProcessAudio(config, availability));
+                Equal(0, ObsReplayEngine.BuildProcessAudioTargets(config, "peak.exe", availability).Count);
+                Equal(true, ObsReplayEngine.IsAudioRoutingAvailable(config, availability));
+            }
+        }
 
-        config.CaptureSource = "desktop";
-        Equal(
-            true,
-            ObsReplayEngine.UsesDetectedGameAudio(
-                config,
-                AdvancedProcessAudioAvailability.Available));
-        Equal(
-            1,
-            ObsReplayEngine.BuildProcessAudioTargets(
-                    config,
-                    "peak.exe",
-                    AdvancedProcessAudioAvailability.Available)
-                .Count);
-
+        // Mixed Game Capture keeps its existing process-audio behavior.
         config.CaptureSource = "game";
-        Equal(
-            false,
-            ObsReplayEngine.UsesDetectedGameAudio(
-                config,
-                AdvancedProcessAudioAvailability.SourceUnavailable));
+        config.SeparateAudioTracks = false;
+        Equal(true, ObsReplayEngine.UsesDetectedGameAudio(config, AdvancedProcessAudioAvailability.Available));
+        ProcessAudioTarget target = ObsReplayEngine.BuildProcessAudioTargets(
+            config, "peak.exe", AdvancedProcessAudioAvailability.Available).Single();
+        Equal("peak.exe", target.Executable);
+        Equal(1, target.Track);
+        Equal(false, ObsReplayEngine.UsesDetectedGameAudio(config, AdvancedProcessAudioAvailability.SourceUnavailable));
 
         config.AudioRoutingMode = "advanced";
         config.ProcessAudioRoutes =

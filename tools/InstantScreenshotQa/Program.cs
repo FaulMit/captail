@@ -251,7 +251,7 @@ internal static class Program
     {
         Config? applied = null;
         var settings = new SettingsWindow(config, false, () => {}, _ => Task.FromResult(true),
-            (_, _, _, _) => Task.FromResult(true), (_, _) => Task.FromResult(true),
+            (_, _, _, _) => Task.FromResult(true),
             (candidate, _) => { applied = candidate.Clone(); return Task.FromResult(true); },
             EncoderCapabilities.Preview(), AdvancedProcessAudioAvailability.SourceUnavailable,
             (_, _) => Task.FromResult<UpdateRelease?>(null), (_, _, _) => Task.CompletedTask);

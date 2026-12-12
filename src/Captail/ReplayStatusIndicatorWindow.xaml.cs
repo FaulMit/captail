@@ -5,6 +5,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using Captail.Interop;
 
 namespace Captail;
 
@@ -44,6 +45,7 @@ public partial class ReplayStatusIndicatorWindow : Window
     private readonly DispatcherTimer _transientTimer;
     private ReplayIndicatorState? _state;
     private ReplayIndicatorPlacement _placement = ReplayIndicatorPlacement.TopRight;
+    private bool _onSecondMonitor;
     private ReplayIndicatorState _resumeState = ReplayIndicatorState.Active;
     private bool _transientActive;
     private bool _allowClose;
@@ -66,7 +68,7 @@ public partial class ReplayStatusIndicatorWindow : Window
         {
             Interval = TimeSpan.FromMilliseconds(750),
         };
-        _positionTimer.Tick += (_, _) => PositionOnForegroundMonitor();
+        _positionTimer.Tick += (_, _) => PositionOnMonitor();
         _captureAffinityTimer = new DispatcherTimer
         {
             Interval = TimeSpan.FromMilliseconds(100),
@@ -97,7 +99,7 @@ public partial class ReplayStatusIndicatorWindow : Window
         ShowIndicator();
     }
 
-    internal void SetPlacement(string placement)
+    internal void SetPlacement(string placement, bool onSecondMonitor)
     {
         ReplayIndicatorPlacement normalized = placement switch
         {
@@ -106,12 +108,13 @@ public partial class ReplayStatusIndicatorWindow : Window
             "bottom-right" => ReplayIndicatorPlacement.BottomRight,
             _ => ReplayIndicatorPlacement.TopRight,
         };
-        if (_placement == normalized)
+        if (_placement == normalized && _onSecondMonitor == onSecondMonitor)
             return;
 
         _placement = normalized;
+        _onSecondMonitor = onSecondMonitor;
         if (IsVisible)
-            PositionOnForegroundMonitor();
+            PositionOnMonitor();
     }
 
     internal void RefreshAccent()
@@ -127,7 +130,7 @@ public partial class ReplayStatusIndicatorWindow : Window
 
         _gameDetected = gameDetected;
         if (IsVisible)
-            PositionOnForegroundMonitor();
+            PositionOnMonitor();
     }
 
     internal void ShowTransient(
@@ -181,7 +184,7 @@ public partial class ReplayStatusIndicatorWindow : Window
                     },
                 });
         }
-        PositionOnForegroundMonitor();
+        PositionOnMonitor();
         _positionTimer.Start();
         _captureAffinityTimer.Start();
     }
@@ -317,7 +320,7 @@ public partial class ReplayStatusIndicatorWindow : Window
         if (previousStyles == 0 && error != 0)
             Log.Write($"Could not make recording indicator click-through: Win32 error {error}.");
 
-        PositionOnForegroundMonitor();
+        PositionOnMonitor();
     }
 
     private void CompleteFirstFrame()
@@ -419,7 +422,7 @@ public partial class ReplayStatusIndicatorWindow : Window
             $"{Marshal.GetLastWin32Error()}.");
     }
 
-    private void PositionOnForegroundMonitor()
+    private void PositionOnMonitor()
     {
         nint hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd == 0)
@@ -429,9 +432,13 @@ public partial class ReplayStatusIndicatorWindow : Window
         bool foregroundChanged =
             foreground != 0 && foreground != _lastPositionForegroundWindow;
         _lastPositionForegroundWindow = foreground;
-        nint monitor = MonitorFromWindow(
-            foreground != 0 ? foreground : hwnd,
-            MonitorDefaultToPrimary);
+        nint monitor = _onSecondMonitor ? CaptureInterop.FindSecondaryMonitor() : 0;
+        if (monitor == 0)
+        {
+            monitor = MonitorFromWindow(
+                foreground != 0 ? foreground : hwnd,
+                MonitorDefaultToPrimary);
+        }
         var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
         if (monitor == 0 || !GetMonitorInfo(monitor, ref info))
             return;
@@ -520,7 +527,7 @@ public partial class ReplayStatusIndicatorWindow : Window
         // Invalidate only the cached HWND so this call deterministically
         // exercises the same foreground-transition path as the timer.
         _lastPositionForegroundWindow = 0;
-        PositionOnForegroundMonitor();
+        PositionOnMonitor();
         nint hwnd = new WindowInteropHelper(this).Handle;
         int styles = GetWindowLong(hwnd, GwlExStyle);
         bool aboveFullscreen = IsWindowAbove(hwnd, fullscreenWindow);

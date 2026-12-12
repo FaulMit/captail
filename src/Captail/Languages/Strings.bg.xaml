@@ -7,6 +7,8 @@
   <sys:String x:Key="L.Settings">Настройки</sys:String>
   <sys:String x:Key="L.Done">Готово</sys:String>
   <sys:String x:Key="L.Minimize">Минимизиране</sys:String>
+  <sys:String x:Key="L.Maximize">Увеличаване на прозореца</sys:String>
+  <sys:String x:Key="L.RestoreWindow">Възстановяване на размера на прозореца</sys:String>
   <sys:String x:Key="L.Close">Затваряне</sys:String>
   <sys:String x:Key="L.Footer.GitHubTip">Отваряне на Captail в GitHub</sys:String>
   <sys:String x:Key="L.Footer.About">За приложението</sys:String>
@@ -72,6 +74,8 @@
   <sys:String x:Key="L.Help.WarnGameOff">Показва едно тихо известие при откриване на игра, докато Instant Replay е изключен. Не включва записа автоматично.</sys:String>
   <sys:String x:Key="L.Replay.RecordingIndicator">Индикатор за запис</sys:String>
   <sys:String x:Key="L.Replay.RecordingIndicatorHint">Малка икона за състоянието в избрания ъгъл на екрана</sys:String>
+  <sys:String x:Key="L.Replay.IndicatorSecondMonitor">Индикатор на втория монитор</sys:String>
+  <sys:String x:Key="L.Replay.IndicatorSecondMonitorHint">Ако няма втори монитор, индикаторът следва активния прозорец.</sys:String>
   <sys:String x:Key="L.Replay.IndicatorPosition">Позиция на индикатора</sys:String>
   <sys:String x:Key="L.Replay.BufferLength">Дължина на буфера</sys:String>
   <sys:String x:Key="L.Duration.15s">15 сек</sys:String>
@@ -103,6 +107,8 @@
 
   <sys:String x:Key="L.Video.Source">Източник</sys:String>
   <sys:String x:Key="L.Video.Desktop">Работен плот</sys:String>
+  <sys:String x:Key="L.Video.AutoGameCapture">Автоматично заснемане на игри</sys:String>
+  <sys:String x:Key="L.Video.AutoGameCaptureHint">Превключва от избрания монитор към директно заснемане на играта, когато е възможно.</sys:String>
   <sys:String x:Key="L.Video.GameSource">Игра · OBS Game Capture</sys:String>
   <sys:String x:Key="L.Video.Game">Игра</sys:String>
   <sys:String x:Key="L.Video.Codec">Кодек</sys:String>
@@ -123,7 +129,7 @@
   <sys:String x:Key="L.Video.DesktopLower">работен плот</sys:String>
   <sys:String x:Key="L.Video.GameLower">игра</sys:String>
   <sys:String x:Key="L.Video.SourceShort">източник</sys:String>
-  <sys:String x:Key="L.Help.VideoSource">Режимът „Работен плот“ записва избрания монитор и автоматично преминава към директно заснемане на играта, когато се появи игра на цял екран. Game Capture изчаква игра на цял екран и никога не записва работния плот. Буферът за повторения остава активен и в двата режима.</sys:String>
+  <sys:String x:Key="L.Help.VideoSource">„Работен плот“ записва избрания монитор. „Игра“ заснема разпознатите игри директно.</sys:String>
   <sys:String x:Key="L.Help.VideoCodec.Av1">AV1 — най-новият и най-ефективният. По-ясна картина при същия битрейт или по-малки файлове при същото качество. Хардуерна поддръжка: GeForce RTX 40/50, Radeon RX 7000 и Intel Arc.</sys:String>
   <sys:String x:Key="L.Help.VideoCodec.Hevc">HEVC — почти толкова компактен и поддържан от повече съвременни видеокарти.</sys:String>
   <sys:String x:Key="L.Help.VideoCodec.H264">H.264 — заема повече място, но се отваря почти навсякъде.</sys:String>
@@ -143,7 +149,7 @@
   <sys:String x:Key="L.Audio.Separate">Отделни писти</sys:String>
   <sys:String x:Key="L.Audio.Codec">Аудиокодек</sys:String>
   <sys:String x:Key="L.Help.MicBoost">Увеличава усилването на микрофона преди кодирането. Използвайте го, ако звукът е тих дори при сила 100%. Прекомерното усилване увеличава шума и може да изкриви силната реч.</sys:String>
-  <sys:String x:Key="L.Help.AudioTracks">Смесеният звук е най-лесен за споделяне. Режимът с отделни писти записва системния звук, откритата игра и микрофона на независими писти. Записва звук от различни изходни устройства. Звукът от играта се изключва от системната писта; без открита игра пистата за играта остава тиха.</sys:String>
+  <sys:String x:Key="L.Help.AudioTracks">Смесеният звук е лесен за споделяне. Разделеният режим записва две писти: системния звук, включително игрите, от избраното изходно устройство и избрания микрофон. За разделяне на приложения използвайте маршрутизиране по приложения.</sys:String>
   <sys:String x:Key="L.Help.ApplicationAudio">Изберете кои приложения да записва Captail и задайте писта за всяко. Немаркираните приложения се изключват. Броят на наличните писти зависи от избрания аудиокодек.</sys:String>
   <sys:String x:Key="L.Help.AudioCodec">AAC се запазва в MP4 и работи с почти всеки плеър и редактор. Opus е ефективен и звучи добре при по-нисък битрейт, но използва MKV и може да изисква съвременен редактор.</sys:String>
 
@@ -345,6 +351,7 @@
   <sys:String x:Key="L.Engine.BufferError">Буфер за повторения: {0}</sys:String>
 
   <sys:String x:Key="L.Audio.PerAppRouting">Маршрутизиране по приложение</sys:String>
+  <sys:String x:Key="L.Audio.ConfigurePerAppRouting">Настройване на звука по приложения</sys:String>
   <sys:String x:Key="L.Audio.ConfigureRouting">Настройване</sys:String>
   <sys:String x:Key="L.Audio.NoAppsSelected">Няма избрани приложения</sys:String>
   <sys:String x:Key="L.Audio.RoutingSummary">{0} приложения · {1} писти</sys:String>
@@ -501,4 +508,28 @@
   <sys:String x:Key="L.Library.UploadToYouTube">Качване в YouTube</sys:String>
   <sys:String x:Key="L.Library.UploadToYouTubeHint">Отваря YouTube Studio в браузъра. Първо експортирайте редактирания клип, след това изберете файла в Studio.</sys:String>
   <sys:String x:Key="L.Library.YouTubeStudioOpenFailed">YouTube Studio не може да се отвори. Проверете браузъра по подразбиране.</sys:String>
+
+  <sys:String x:Key="L.Games.Category">Game</sys:String>
+  <sys:String x:Key="L.Games.SelectDetected">Избиране на откритите игри</sys:String>
+  <sys:String x:Key="L.Games.Manage">Manage games</sys:String>
+  <sys:String x:Key="L.Games.Running">Running</sys:String>
+  <sys:String x:Key="L.Games.NoRunning">No confirmed games running</sys:String>
+  <sys:String x:Key="L.Games.SavedImmediately">Game rules save immediately. Excluding removes a game from Captail; files stay on disk.</sys:String>
+  <sys:String x:Key="L.Games.AddExe">Add .exe…</sys:String>
+  <sys:String x:Key="L.Games.Refresh">Refresh</sys:String>
+  <sys:String x:Key="L.Games.Search">Search games or executable paths</sys:String>
+  <sys:String x:Key="L.Games.Confirm">Add game</sys:String>
+  <sys:String x:Key="L.Games.NotGame">Not a game</sys:String>
+  <sys:String x:Key="L.Games.Exclude">Remove / exclude</sys:String>
+  <sys:String x:Key="L.Games.Reset">Reset rule</sys:String>
+  <sys:String x:Key="L.Games.SaveFailed">Could not save game rule. Check access to Captail settings.</sys:String>
+  <sys:String x:Key="L.Games.Game">Game</sys:String>
+  <sys:String x:Key="L.Games.NonGame">Non-game / excluded</sys:String>
+  <sys:String x:Key="L.Games.Unknown">Unknown / needs confirmation</sys:String>
+  <sys:String x:Key="L.Games.Missing">Executable missing</sys:String>
+  <sys:String x:Key="L.Games.Installed">Not running</sys:String>
+  <sys:String x:Key="L.Games.CandidateTitle">Potential game — recording is off</sys:String>
+  <sys:String x:Key="L.Games.ListConfirmed">Потвърдени игри</sys:String>
+  <sys:String x:Key="L.Games.ListCandidates">Кандидати</sys:String>
+  <sys:String x:Key="L.Games.ListExcluded">Изключения</sys:String>
 </ResourceDictionary>

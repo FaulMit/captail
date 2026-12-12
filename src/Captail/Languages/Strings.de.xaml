@@ -7,6 +7,8 @@
   <sys:String x:Key="L.Settings">Einstellungen</sys:String>
   <sys:String x:Key="L.Done">Fertig</sys:String>
   <sys:String x:Key="L.Minimize">Minimieren</sys:String>
+  <sys:String x:Key="L.Maximize">Fenster maximieren</sys:String>
+  <sys:String x:Key="L.RestoreWindow">Fenstergröße wiederherstellen</sys:String>
   <sys:String x:Key="L.Close">Schließen</sys:String>
   <sys:String x:Key="L.Footer.GitHubTip">Öffnen Sie Captail auf GitHub</sys:String>
   <sys:String x:Key="L.Footer.About">Info</sys:String>
@@ -72,6 +74,8 @@
   <sys:String x:Key="L.Help.WarnGameOff">Zeigt einmal eine dezente Benachrichtigung, wenn ein Spiel erkannt wird und Instant Replay deaktiviert ist. Die Aufnahme wird nicht automatisch aktiviert.</sys:String>
   <sys:String x:Key="L.Replay.RecordingIndicator">Aufnahmeanzeige</sys:String>
   <sys:String x:Key="L.Replay.RecordingIndicatorHint">Kleines Statussymbol in der ausgewählten Bildschirmecke</sys:String>
+  <sys:String x:Key="L.Replay.IndicatorSecondMonitor">Anzeige auf dem zweiten Monitor</sys:String>
+  <sys:String x:Key="L.Replay.IndicatorSecondMonitorHint">Ohne zweiten Monitor folgt die Anzeige dem aktiven Fenster.</sys:String>
   <sys:String x:Key="L.Replay.IndicatorPosition">Anzeigeposition</sys:String>
   <sys:String x:Key="L.Replay.BufferLength">Pufferlänge</sys:String>
   <sys:String x:Key="L.Duration.15s">15 s</sys:String>
@@ -103,6 +107,8 @@
 
   <sys:String x:Key="L.Video.Source">Quelle</sys:String>
   <sys:String x:Key="L.Video.Desktop">Desktop</sys:String>
+  <sys:String x:Key="L.Video.AutoGameCapture">Automatische Spielaufnahme</sys:String>
+  <sys:String x:Key="L.Video.AutoGameCaptureHint">Wechselt vom ausgewählten Monitor zur direkten Spielaufnahme, sobald sie verfügbar ist.</sys:String>
   <sys:String x:Key="L.Video.GameSource">Spiel · OBS Game Capture</sys:String>
   <sys:String x:Key="L.Video.Game">Spiel</sys:String>
   <sys:String x:Key="L.Video.Codec">Codec</sys:String>
@@ -123,7 +129,7 @@
   <sys:String x:Key="L.Video.DesktopLower">Desktop</sys:String>
   <sys:String x:Key="L.Video.GameLower">Spiel</sys:String>
   <sys:String x:Key="L.Video.SourceShort">Quelle</sys:String>
-  <sys:String x:Key="L.Help.VideoSource">„Desktop“ zeichnet den ausgewählten Monitor auf und wechselt automatisch zu direktem Game Capture, sobald ein Vollbildspiel erscheint. „Game Capture“ wartet auf ein beliebiges Vollbildspiel und zeichnet den Desktop nie auf. Der Replay-Puffer bleibt in beiden Modi aktiv.</sys:String>
+  <sys:String x:Key="L.Help.VideoSource">„Desktop“ zeichnet den ausgewählten Monitor auf. „Spiel“ erfasst erkannte Spiele direkt.</sys:String>
   <sys:String x:Key="L.Help.VideoCodec.Av1">AV1 – der neueste und effizienteste Codec. Klareres Bild bei gleicher Bitrate oder kleinere Dateien bei gleicher Qualität. Hardwareunterstützung bieten GeForce RTX 40/50, Radeon RX 7000 und Intel Arc.</sys:String>
   <sys:String x:Key="L.Help.VideoCodec.Hevc">HEVC – fast genauso kompakt und wird von moderneren GPUs unterstützt.</sys:String>
   <sys:String x:Key="L.Help.VideoCodec.H264">H.264 – verbraucht mehr Platz, öffnet sich aber fast überall.</sys:String>
@@ -143,7 +149,7 @@
   <sys:String x:Key="L.Audio.Separate">Separate Spuren</sys:String>
   <sys:String x:Key="L.Audio.Codec">Audio-Codec</sys:String>
   <sys:String x:Key="L.Help.MicBoost">Erhöht die Mikrofonverstärkung vor der Kodierung. Verwenden Sie es, wenn 100 % Lautstärke noch leise ist. Eine zu starke Anhebung erhöht auch das Rauschen und kann zu Verzerrungen bei lauter Sprache führen.</sys:String>
-  <sys:String x:Key="L.Help.AudioTracks">Der gemischte Ton lässt sich leicht teilen. Der getrennte Modus erfasst System, erkanntes Spiel und Mikrofon auf eigenen Spuren über alle Ausgabegeräte. Spielton fehlt auf der Systemspur. Ohne erkanntes Spiel bleibt die Spielspur stumm.</sys:String>
+  <sys:String x:Key="L.Help.AudioTracks">Gemischter Ton lässt sich leicht teilen. Der getrennte Modus nimmt zwei Spuren auf: Systemton einschließlich Spielen vom gewählten Ausgabegerät und das gewählte Mikrofon. Zum Trennen von Anwendungen die App-Zuordnung verwenden.</sys:String>
   <sys:String x:Key="L.Help.ApplicationAudio">Wähle, welche Apps Captail aufnimmt, und weise jeder eine Spur zu. Nicht markierte Apps werden ausgeschlossen. Die verfügbare Spuranzahl hängt vom gewählten Audio-Codec ab.</sys:String>
   <sys:String x:Key="L.Help.AudioCodec">AAC speichert als MP4 und funktioniert mit fast jedem Player und Editor. Opus ist effizient und klingt bei niedrigeren Bitraten gut, verwendet jedoch MKV und benötigt möglicherweise einen modernen Editor.</sys:String>
 
@@ -383,6 +389,7 @@
   <sys:String x:Key="L.Unit.Minutes">{0} Min</sys:String>
   <sys:String x:Key="L.Unit.GB">{0} GB</sys:String>
   <sys:String x:Key="L.Audio.PerAppRouting">Pro App</sys:String>
+  <sys:String x:Key="L.Audio.ConfigurePerAppRouting">Audio-Routing pro App einrichten</sys:String>
   <sys:String x:Key="L.Audio.ConfigureRouting">Konfigurieren</sys:String>
   <sys:String x:Key="L.Audio.NoAppsSelected">Keine Apps ausgewählt</sys:String>
   <sys:String x:Key="L.Audio.RoutingSummary">{0} Apps · {1} Spuren</sys:String>
@@ -501,4 +508,28 @@
   <sys:String x:Key="L.Library.UploadToYouTube">Auf YouTube hochladen</sys:String>
   <sys:String x:Key="L.Library.UploadToYouTubeHint">Öffnet YouTube Studio im Browser. Exportiere zuerst deinen bearbeiteten Clip und wähle dann die Datei in Studio aus.</sys:String>
   <sys:String x:Key="L.Library.YouTubeStudioOpenFailed">YouTube Studio konnte nicht geöffnet werden. Prüfe deinen Standardbrowser.</sys:String>
+
+  <sys:String x:Key="L.Games.Category">Game</sys:String>
+  <sys:String x:Key="L.Games.SelectDetected">Erkannte Spiele auswählen</sys:String>
+  <sys:String x:Key="L.Games.Manage">Manage games</sys:String>
+  <sys:String x:Key="L.Games.Running">Running</sys:String>
+  <sys:String x:Key="L.Games.NoRunning">No confirmed games running</sys:String>
+  <sys:String x:Key="L.Games.SavedImmediately">Game rules save immediately. Excluding removes a game from Captail; files stay on disk.</sys:String>
+  <sys:String x:Key="L.Games.AddExe">Add .exe…</sys:String>
+  <sys:String x:Key="L.Games.Refresh">Refresh</sys:String>
+  <sys:String x:Key="L.Games.Search">Search games or executable paths</sys:String>
+  <sys:String x:Key="L.Games.Confirm">Add game</sys:String>
+  <sys:String x:Key="L.Games.NotGame">Not a game</sys:String>
+  <sys:String x:Key="L.Games.Exclude">Remove / exclude</sys:String>
+  <sys:String x:Key="L.Games.Reset">Reset rule</sys:String>
+  <sys:String x:Key="L.Games.SaveFailed">Could not save game rule. Check access to Captail settings.</sys:String>
+  <sys:String x:Key="L.Games.Game">Game</sys:String>
+  <sys:String x:Key="L.Games.NonGame">Non-game / excluded</sys:String>
+  <sys:String x:Key="L.Games.Unknown">Unknown / needs confirmation</sys:String>
+  <sys:String x:Key="L.Games.Missing">Executable missing</sys:String>
+  <sys:String x:Key="L.Games.Installed">Not running</sys:String>
+  <sys:String x:Key="L.Games.CandidateTitle">Potential game — recording is off</sys:String>
+  <sys:String x:Key="L.Games.ListConfirmed">Bestätigte Spiele</sys:String>
+  <sys:String x:Key="L.Games.ListCandidates">Kandidaten</sys:String>
+  <sys:String x:Key="L.Games.ListExcluded">Ausnahmen</sys:String>
 </ResourceDictionary>

@@ -100,6 +100,91 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+                    <DataTemplate x:Key="ProcessRowTemplate">
+
+                            <Grid MinHeight="42">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="100"/>
+                                    <ColumnDefinition Width="116"/>
+                                </Grid.ColumnDefinitions>
+
+                                <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                          Style="{StaticResource RouteCheckBox}"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,11,0"/>
+
+                                <Border Grid.Column="1" Width="34" Height="34"
+                                        CornerRadius="9"
+                                        Background="{StaticResource BgControlBrush}"
+                                        BorderBrush="{StaticResource DividerBrush}"
+                                        BorderThickness="1"
+                                        Margin="0,0,11,0">
+                                    <Grid>
+                                        <Image Source="{Binding Icon}"
+                                               Width="24" Height="24"
+                                               Stretch="Uniform"
+                                               SnapsToDevicePixels="True"/>
+                                        <TextBlock Text="{Binding Initials}"
+                                                   Foreground="{DynamicResource AccentBrush}"
+                                                   FontSize="11" FontWeight="ExtraBold"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Icon}"
+                                                                     Value="{x:Null}">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
+                                </Border>
+
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center"
+                                            Margin="0,0,12,0">
+                                    <DockPanel LastChildFill="True">
+                                        <Border DockPanel.Dock="Right" Background="{Binding CategoryBackground}" CornerRadius="8" Padding="6,2" Margin="6,0,0,0">
+                                            <TextBlock Text="{Binding CategoryLabel}" Foreground="{Binding CategoryForeground}" FontSize="9.5" FontWeight="SemiBold"/>
+                                        </Border>
+                                    <TextBlock Text="{Binding DisplayName}"
+                                               Foreground="{StaticResource TextPrimaryBrush}"
+                                               FontSize="12.5" FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                        <TextBlock Text="{Binding Executable}"
+                                                   Style="{StaticResource MonoText}"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding ProcessCountText}"
+                                                   Style="{StaticResource SecondaryText}"
+                                                   Margin="7,0,0,0"/>
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <ProgressBar Grid.Column="3"
+                                             Style="{StaticResource RouteMeter}"
+                                             Value="{Binding Peak, Mode=OneWay}"
+                                             HorizontalAlignment="Left"
+                                             VerticalAlignment="Center"/>
+
+                                <ComboBox Grid.Column="4"
+                                          Style="{StaticResource DarkCombo}"
+                                          Height="34"
+                                          ItemsSource="{Binding DataContext.AvailableTracks, RelativeSource={RelativeSource AncestorType=Window}}"
+                                          DisplayMemberPath="Label"
+                                          SelectedValuePath="Number"
+                                          SelectedValue="{Binding Track, Mode=TwoWay}"
+                                          IsEnabled="{Binding IsSelected}"/>
+                            </Grid>
+                    </DataTemplate>
     </Window.Resources>
 
     <Border Background="{StaticResource BgWindowGradient}"
@@ -111,8 +196,8 @@
                 <RowDefinition Height="58"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
                 <RowDefinition Height="64"/>
             </Grid.RowDefinitions>
 
@@ -185,7 +270,7 @@
                            IsHitTestVisible="False"/>
             </Grid>
 
-            <Grid Grid.Row="3" Margin="12,0,12,0">
+            <Grid Grid.Row="4" Margin="12,0,12,0">
                 <ListBox x:Name="ApplicationsList"
                          ItemsSource="{Binding ApplicationsView}"
                          ItemContainerStyle="{StaticResource RouteListItem}"
@@ -209,87 +294,7 @@
                             </GroupStyle.HeaderTemplate>
                         </GroupStyle>
                     </ListBox.GroupStyle>
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <Grid MinHeight="42">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="100"/>
-                                    <ColumnDefinition Width="116"/>
-                                </Grid.ColumnDefinitions>
-
-                                <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                                          Style="{StaticResource RouteCheckBox}"
-                                          VerticalAlignment="Center"
-                                          Margin="0,0,11,0"/>
-
-                                <Border Grid.Column="1" Width="34" Height="34"
-                                        CornerRadius="9"
-                                        Background="{StaticResource BgControlBrush}"
-                                        BorderBrush="{StaticResource DividerBrush}"
-                                        BorderThickness="1"
-                                        Margin="0,0,11,0">
-                                    <Grid>
-                                        <Image Source="{Binding Icon}"
-                                               Width="24" Height="24"
-                                               Stretch="Uniform"
-                                               SnapsToDevicePixels="True"/>
-                                        <TextBlock Text="{Binding Initials}"
-                                                   Foreground="{DynamicResource AccentBrush}"
-                                                   FontSize="11" FontWeight="ExtraBold"
-                                                   HorizontalAlignment="Center"
-                                                   VerticalAlignment="Center">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding Icon}"
-                                                                     Value="{x:Null}">
-                                                            <Setter Property="Visibility" Value="Visible"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
-                                    </Grid>
-                                </Border>
-
-                                <StackPanel Grid.Column="2" VerticalAlignment="Center"
-                                            Margin="0,0,12,0">
-                                    <TextBlock Text="{Binding DisplayName}"
-                                               Foreground="{StaticResource TextPrimaryBrush}"
-                                               FontSize="12.5" FontWeight="SemiBold"
-                                               TextTrimming="CharacterEllipsis"/>
-                                    <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
-                                        <TextBlock Text="{Binding Executable}"
-                                                   Style="{StaticResource MonoText}"
-                                                   Foreground="{StaticResource TextSecondaryBrush}"
-                                                   TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Text="{Binding ProcessCountText}"
-                                                   Style="{StaticResource SecondaryText}"
-                                                   Margin="7,0,0,0"/>
-                                    </StackPanel>
-                                </StackPanel>
-
-                                <ProgressBar Grid.Column="3"
-                                             Style="{StaticResource RouteMeter}"
-                                             Value="{Binding Peak, Mode=OneWay}"
-                                             HorizontalAlignment="Left"
-                                             VerticalAlignment="Center"/>
-
-                                <ComboBox Grid.Column="4"
-                                          Style="{StaticResource DarkCombo}"
-                                          Height="34"
-                                          ItemsSource="{Binding DataContext.AvailableTracks, RelativeSource={RelativeSource AncestorType=Window}}"
-                                          DisplayMemberPath="Label"
-                                          SelectedValuePath="Number"
-                                          SelectedValue="{Binding Track, Mode=TwoWay}"
-                                          IsEnabled="{Binding IsSelected}"/>
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
+                    <ListBox.ItemTemplate><StaticResource ResourceKey="ProcessRowTemplate"/></ListBox.ItemTemplate>
                 </ListBox>
 
                 <StackPanel x:Name="LoadingState" VerticalAlignment="Center"
@@ -316,7 +321,8 @@
                 </StackPanel>
             </Grid>
 
-            <Border Grid.Row="4" Margin="18,10,18,0"
+            <StackPanel Grid.Row="3" Margin="18,0,18,0">
+            <Border Margin="0,0,0,8"
                     Background="{StaticResource BgSurfaceBrush}"
                     BorderBrush="{StaticResource DividerBrush}"
                     BorderThickness="1"
@@ -351,6 +357,45 @@
                               SelectedValuePath="Number"/>
                 </Grid>
             </Border>
+
+                <Border Background="{StaticResource BgSurfaceBrush}" BorderBrush="{StaticResource DividerBrush}"
+                        BorderThickness="1" CornerRadius="10" Padding="12,8">
+                    <Grid>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="30"/><ColumnDefinition Width="30"/></Grid.ColumnDefinitions>
+                            <Border Width="30" Height="30" CornerRadius="8" Background="{DynamicResource AccentSubtleBrush}" Margin="0,0,10,0">
+                                <Path Data="M6 5H18C21 5 23 18 20 19C18 20 16 15 15 15H9C8 15 6 20 4 19C1 18 3 5 6 5Z M6 8V13 M3.5 10.5H8.5 M16 9H17 M19 12H20"
+                                      Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.5" Width="21" Height="17" Stretch="Uniform"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                                <TextBlock Text="{DynamicResource L.Games.Category}" FontSize="12.5" FontWeight="SemiBold"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                    <CheckBox x:Name="SelectDetectedGamesBox" Style="{StaticResource RouteCheckBox}" Width="14" Height="14"
+                                              AutomationProperties.Name="{DynamicResource L.Games.SelectDetected}"
+                                              Checked="SelectDetectedGames_Changed" Unchecked="SelectDetectedGames_Changed"/>
+                                    <TextBlock Text="{DynamicResource L.Games.SelectDetected}" FontSize="10.5" Margin="6,0,0,0" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <Button x:Name="GameExpandButton" Grid.Column="2" Style="{StaticResource IconButton}" Width="28" Height="30"
+                                    Click="GameExpand_Click" ToolTip="{DynamicResource L.Games.Running}">
+                                <Path x:Name="GameChevron" Data="{StaticResource IconChevron}" Stroke="{StaticResource TextSecondaryBrush}"
+                                      StrokeThickness="1.8" Width="11" Height="7" Stretch="Uniform" RenderTransformOrigin="0.5,0.5"/>
+                            </Button>
+                            <Button Grid.Column="3" Style="{StaticResource IconButton}" Width="28" Height="30" Click="GameSettings_Click"
+                                    AutomationProperties.AutomationId="GameSettingsButton" ToolTip="{DynamicResource L.Games.Manage}">
+                                <Path Data="{StaticResource IconGear}" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.6" Width="15" Height="15" Stretch="Uniform"/>
+                            </Button>
+                        </Grid>
+                        <StackPanel x:Name="GameExpandedPanel" Grid.Row="1" Visibility="Collapsed" Margin="0,8,0,0">
+                            <TextBlock x:Name="NoRunningGamesText" Text="{DynamicResource L.Games.NoRunning}" Style="{StaticResource SecondaryText}" Margin="0,4,0,6"/>
+                            <ListBox x:Name="GamesList" ItemsSource="{Binding GamesView}" ItemTemplate="{StaticResource ProcessRowTemplate}"
+                                     ItemContainerStyle="{StaticResource RouteListItem}" Background="Transparent" BorderThickness="0"
+                                     MaxHeight="160" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </StackPanel>
 
             <Grid Grid.Row="5" Margin="18,10,18,12">
                 <Grid.ColumnDefinitions>
